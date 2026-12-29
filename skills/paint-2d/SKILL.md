@@ -7,6 +7,8 @@ description: Use when you paint or change a 2D picture, an illustration or a bac
 
 How to paint 2D pictures for Creative Studio. Every picture is a set of scripts: no image model, no hand-made assets. The user looks at the picture and says what is wrong, you change the layer, and the viewer paints it again.
 
+**Make also a small or simple picture this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.
+
 ENGINE in this guide is the folder `../../viewers/2d` from this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/shot.mjs NAME`. The project needs no install: a work imports the engine by its name.
 
 ## The project

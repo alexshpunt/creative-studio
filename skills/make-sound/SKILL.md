@@ -7,6 +7,8 @@ description: Use when you make or change music or a sound effect.
 
 How to make music and sound effects for Creative Studio. Every sound is a script. The user listens and says what is wrong, you edit the script, and the viewer plays the new version.
 
+**Make also a small or simple sound this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.
+
 ENGINE in this guide is the folder `../../viewers/sound` from this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/look.mjs NAME`. The project needs no install: a work imports the engine by its name.
 
 ## The project

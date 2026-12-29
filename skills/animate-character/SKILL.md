@@ -7,6 +7,8 @@ description: Use when you make or change an animation of a character, a scene wi
 
 How to animate a character for Creative Studio. Every animation is a script. The user watches the character and says what is wrong, you edit the script, and the viewer picks up the change.
 
+**Make also a small or simple animation this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.
+
 ENGINE in this guide is the folder `../../viewers/anim` from this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/check.mjs NAME`. The project needs no install: a work imports the engine by its name.
 
 ## The project

@@ -7,6 +7,8 @@ description: Use when you make or change a 3D model or a 3D scene.
 
 How to model for Creative Studio. You model by writing scripts, not by clicking tools. The user watches the result and says what to change.
 
+**Make also a small or simple model this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.
+
 ENGINE in this guide is the folder `../../viewers/3d` from this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/check.mjs NAME`. The project needs no install: a work imports the engine by its name.
 
 ## The project
