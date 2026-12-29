@@ -2,6 +2,7 @@
 import { PITCH, drawRuler, drawSpectrum, drawWave, forget, palette, start, upload } from './draw.js';
 import { connect } from './annotations.js';
 import { Player } from './player.js';
+import { listen } from './events.js';
 
 const $ = (selector) => document.querySelector(selector);
 const SHAPE = { play: '<path d="M4 2.5v11l9-5.5z"/>', pause: '<path d="M4 3h3v10H4zM9 3h3v10H9z"/>' };
@@ -317,7 +318,7 @@ function tell() {
 }
 setInterval(() => player.playing && tell(), 1000);
 
-const events = new EventSource('/events');
+const events = listen();
 let away = false;
 events.onerror = () => { away = true; $('#status').textContent = 'The server is away. Start it with npm start'; };
 events.onopen = () => { if (away) location.reload(); };

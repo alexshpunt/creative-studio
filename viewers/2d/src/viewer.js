@@ -2,6 +2,7 @@
 import { PictureRenderer } from '../core/render.js';
 import { loadScene, scenesOnDisk } from '../core/scene.js';
 import { connect } from './annotations.js';
+import { listen } from './events.js';
 
 const [stage, pin, scenes, layers, zoomButton, busy, problem] = ['stage', 'pin', 'scenes', 'layers', 'zoom', 'busy', 'error'].map((id) => document.getElementById(id));
 const EYE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8C3 5.2 5.3 3.8 8 3.8S13 5.2 14.5 8C13 10.8 10.7 12.2 8 12.2S3 10.8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>';
@@ -194,7 +195,7 @@ const studio = inStudio && parent !== window ? await connect({ stage, picture: (
 if (studio) { point = null; stage.title = 'Drag to move, wheel to zoom, click to comment'; }
 
 // Changes on the disk. A scene opens itself; everything that scenes share needs a new page.
-new EventSource('/events').onmessage = async ({ data }) => {
+listen().onmessage = async ({ data }) => {
   const { dir, file } = JSON.parse(data), scene = file.split('/')[0];
   if (dir !== 'scenes') return location.reload();
   version = Date.now();

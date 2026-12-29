@@ -10,6 +10,7 @@ import { drawForces } from '../core/forces.js';
 import { project } from './project.js';
 import { drawTrails } from '../core/trails.js';
 import { LAYERS, World } from '../core/world.js';
+import { listen } from './events.js';
 
 const FRAME = 1 / 30;
 const $ = (id) => document.getElementById(id);
@@ -286,7 +287,7 @@ const view = () => ({
   clip: name, time: clip ? Number(local().toFixed(3)) : 0, playing, rate, layers, shot, glass, outside,
   camera: camera.position.toArray(), target: controls.target.toArray(),
 });
-const events = new EventSource('/events');
+const events = listen();
 // After a restart of the server the page may have missed changes, so it loads everything again.
 let lost = false;
 events.onerror = () => { lost = true; };

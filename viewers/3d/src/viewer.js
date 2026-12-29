@@ -6,6 +6,7 @@ import { connect } from './annotations.js';
 import { drawGuides } from './guides.js';
 import { SIDES, compare, faceOf } from './reference.js';
 import { FOV, MODES, Stage } from './stage.js';
+import { listen } from './events.js';
 
 const $ = (id) => document.getElementById(id);
 const FROM = [0.75, 0.42, 1]; // the first view of a scene without a camera of its own
@@ -367,7 +368,7 @@ function remember() {
   sessionStorage.setItem('view', JSON.stringify({ name, mode: stage.mode, views, lens: { ...lens, compared: null } }));
 }
 if (!headless) {
-  const events = new EventSource('/events');
+  const events = listen();
   let lost = false;
   events.onerror = () => { lost = true; };
   events.onopen = () => { if (lost) { remember(); location.reload(); } };
