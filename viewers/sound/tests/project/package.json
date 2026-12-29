@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "creativeStudio": {
+    "kind": "sound",
+    "files": "sounds"
+  }
+}

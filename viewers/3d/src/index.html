@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>llm-3d</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/viewer.css">
+<script src="/src/look.js"></script>
+<script type="importmap">
+{ "imports": {
+  "llm-3d": "/core/index.js", "llm-3d/kit": "/kit/index.js",
+  "three": "/node_modules/three/build/three.webgpu.js", "three/webgpu": "/node_modules/three/build/three.webgpu.js",
+  "three/tsl": "/node_modules/three/build/three.tsl.js", "three/addons/": "/node_modules/three/examples/jsm/",
+  "manifold-3d": "/node_modules/manifold-3d/manifold.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<canvas id="guides" aria-hidden="true"></canvas>
+<nav id="scenes" class="floating" aria-label="Scenes"></nav>
+<div id="modes" class="floating button-plate" role="group" aria-label="Shading"></div>
+<details id="lens" class="floating" open>
+  <summary>View and reference <span class="chevron" aria-hidden="true"><svg viewBox="0 0 10 6"><path d="m1 1 4 4 4-4"/></svg></span></summary>
+  <div id="regions" class="button-rows" role="group" aria-label="Region" hidden></div>
+  <div id="views" class="button-rows" role="group" aria-label="View"></div>
+  <h2>Reference</h2>
+  <div id="references" class="button-plate" role="group" aria-label="Reference"></div>
+  <label class="range">Opacity <input id="opacity" class="slider" type="range" min="10" max="100" step="5"></label>
+  <label class="check" title="The model and the reference in turns, in a flat view (B)"><input id="blink" type="checkbox"> Blink</label>
+  <label class="check" title="Compare the silhouettes (C)"><input id="compare" type="checkbox"> Compare silhouettes</label>
+  <p id="key"><span class="outside">Model outside</span><span class="missing">Missing</span></p>
+  <p id="match" role="status" hidden></p>
+  <h2>Measure</h2>
+  <label class="check" title="Grid (G)"><input id="grid" type="checkbox"> Grid in metres</label>
+  <label class="check" title="Proportions (P)"><input id="proportions" type="checkbox"> Proportions</label>
+</details>
+<p id="error" class="failure" role="alert" hidden></p>
+<footer class="floating"><output id="picked"></output><span id="stats"></span></footer>
+<script type="module" src="/src/viewer.js"></script>
+</body>
+</html>

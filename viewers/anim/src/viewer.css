@@ -1,0 +1,92 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; overflow: hidden; background: var(--paper); }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
+#stage:active { cursor: grabbing; }
+
+.floating { z-index: 1; position: fixed; }
+#clips { top: 16px; left: 16px; padding: 4px; display: grid; min-width: 128px; max-height: calc(100vh - 104px); overflow: auto; }
+footer { left: 16px; right: 16px; bottom: 16px; display: flex; align-items: center; }
+
+#clips button { text-align: left; }
+#play { display: grid; place-items: center; flex: none; }
+#play svg { width: 16px; height: 16px; fill: currentColor; }
+#speeds { display: flex; }
+#track { flex: 1; min-width: 40px; display: grid; align-items: center; }
+#time { width: 100%; margin: 0; cursor: pointer; }
+#clock { color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A layer that is off is dim. The dot is lit while the layer changes the motion. */
+#layers { top: 16px; right: 16px; display: flex; }
+#layers button { display: flex; align-items: center; gap: 8px; text-transform: capitalize; }
+#layers button[aria-pressed=false] { color: var(--dim); text-decoration: line-through; }
+#layers button::after { content: ''; order: -1; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--dim); }
+#layers button[data-active]::after { background: var(--accent); border-color: var(--accent); }
+/* What the video gets. The still and the running camera dim the scene around it. */
+#frame { position: fixed; pointer-events: none; outline: 1px solid #26282c40; }
+#frame[data-mask] { box-shadow: 0 0 0 100vmax #e9e7e1b0; }
+#shots { top: 16px; left: calc((100vw + var(--side, 0px)) / 2); transform: translateX(-50%); display: flex; align-items: center; }
+#cameras { display: flex; }
+#cameras button { text-transform: capitalize; }
+#record { display: flex; align-items: center; gap: 8px; min-width: 96px; font-variant-numeric: tabular-nums; }
+#record i { width: 10px; height: 10px; border-radius: 50%; background: #c0392b; flex: none; }
+[data-recording] #record i { border-radius: 2px; }
+[data-recording] :is(nav, #cameras, #lens, #environment, #layers, footer) { opacity: 0.4; pointer-events: none; }
+#error {
+  position: fixed; top: 72px; right: 16px; max-width: min(560px, calc(100vw - var(--side, 0px) - 32px)); margin: 0; padding: 12px;
+  white-space: pre-wrap; font: 12px/1.5 ui-monospace, Consolas, monospace;
+}
+@media (max-width: 1360px) { #layers { top: 64px; } }
+@media (max-width: 1620px) { body:has(#project:not([data-closed])) #layers { top: 64px; } }
+
+/* The side panel: the files of animations/. */
+#project { --row: 28px; --step: 16px; top: 16px; left: 16px; width: 240px; max-height: calc(100vh - 96px); display: flex; flex-direction: column; user-select: none; }
+#project header { display: flex; align-items: center; gap: 4px; padding: 4px; }
+#project h1 { flex: 1; margin: 0; font: inherit; font-weight: 600; }
+#project header button { width: 32px; padding: 0; display: grid; place-items: center; flex: none; }
+#project svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+#project[data-closed] { width: auto; }
+[data-studio] #project { display: none; }
+#project[data-closed] > :not(header), #project[data-closed] header > :not(#toggle) { display: none; }
+#project [role=tree] { overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; overscroll-behavior: contain; padding: 0 0 4px 4px; }
+#project .row, #project .empty { height: var(--row); margin: 0; padding: 0 8px 0 calc(4px + var(--depth) * var(--step)); display: flex; align-items: center; gap: 4px; }
+#project .row { border-radius: 6px; cursor: pointer; }
+#project .row:hover { background: #26282c12; }
+#project .row:focus-visible { outline-offset: -2px; }
+#project .row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#project .row > span:first-child, #project .row > input:first-child, #project .empty { margin-left: 20px; }
+#project .row svg:first-child { color: var(--dim); }
+#project .row[aria-expanded=true] svg:first-child { transform: rotate(90deg); }
+#project .row[aria-current] { background: var(--accent); color: #fff; }
+#project .row[data-holder] { color: var(--accent); font-weight: 600; }
+#project .row[data-dragged] { opacity: 0.4; }
+#project .empty { color: var(--dim); }
+#project input { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--accent); border-radius: 4px; flex: 1; min-width: 0; height: 24px; padding: 0 4px; outline: none; }
+#project [role=alert] { margin: 0 4px 4px; padding: 8px; background: #8c2323; color: #fff; border-radius: 6px; overflow-wrap: anywhere; }
+/* Where the dragged row would land. */
+#project .folder[data-drop], #project[data-drop] { background: color-mix(in srgb, var(--accent) 16%, var(--plate)); box-shadow: inset 0 0 0 2px var(--accent); }
+#project .folder[data-drop] { border-radius: 6px; }
+@media (max-width: 560px) { #speeds button:not([aria-pressed=true]) { display: none; } }
+
+/* The look of the page alone. In Agent Creative Studio the controls have the look of the studio: look.js. */
+:where(:root:not([data-look])) {
+  --paper: #e9e7e1; --plate: #f8f7f4; --ink: #26282c; --dim: #63666d; --line: #26282c26; --accent: #2f6fb3;
+  font: 14px/1.4 system-ui, 'Segoe UI', sans-serif; color: var(--ink);
+
+  .floating { background: var(--plate); border: 1px solid var(--line); border-radius: 10px; }
+  #shots, #layers { gap: 4px; padding: 4px; }
+  #layers { gap: 0; }
+  footer { height: 48px; padding: 0 8px; gap: 12px; }
+  button { font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; height: 32px; padding: 0 12px; cursor: pointer; }
+  button:hover { background: #26282c12; }
+  button[aria-pressed=true] { background: var(--accent); color: #fff; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #play { width: 32px; padding: 0; }
+  #speeds button { padding: 0 8px; }
+  #layers button { padding: 0 10px; }
+  #layers button[aria-pressed=true] { background: none; color: var(--ink); }
+  #layers button[aria-pressed=true]:hover { background: #26282c12; }
+  #time { accent-color: var(--accent); }
+  #clock { color: var(--dim); }
+  #lens { font: inherit; color: inherit; background: var(--plate); border: 1px solid var(--line); border-radius: 6px; height: 32px; padding: 0 8px; cursor: pointer; }
+  .failure { background: #8c2323; color: #fff; border-radius: 10px; }
+}

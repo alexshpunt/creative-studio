@@ -1,0 +1,20 @@
+{
+  "name": "llm-3d",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./core/index.js",
+    "./kit": "./kit/index.js"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "cd tests/project && node --test \"../*.test.*js\"",
+    "shot": "node tools/shot.mjs",
+    "eye": "node tools/eye.mjs"
+  },
+  "dependencies": {
+    "manifold-3d": "^4.0.0",
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0"
+  }
+}

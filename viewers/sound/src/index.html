@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>llm-sound</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/viewer.css">
+<script src="/src/look.js"></script>
+</head>
+<body>
+<nav id="pieces" aria-label="Sounds"></nav>
+<main>
+  <header>
+    <h1 id="name"></h1>
+    <p id="numbers"></p>
+    <p id="status" role="status"></p>
+  </header>
+  <div id="error" role="alert" hidden><p></p><button class="minibtn">Retry</button><details><summary>Details</summary><pre></pre></details></div>
+  <div id="lanes"></div>
+</main>
+<footer>
+  <div class="button-plate"><button id="play" class="main-cell"></button><button id="loop" title="Repeat the sound or the selected part (L)" aria-pressed="false">Loop</button></div>
+  <output id="clock" class="clock"></output>
+  <button id="all" class="minibtn">Show all</button>
+  <p id="hint"></p>
+</footer>
+<script type="module" src="/src/viewer.js"></script>
+</body>
+</html>

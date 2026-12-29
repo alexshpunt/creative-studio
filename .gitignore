@@ -1,0 +1,6 @@
+node_modules/
+.local/
+__pycache__/
+exports/
+videos/
+/viewers/3d/tests/project/assets/

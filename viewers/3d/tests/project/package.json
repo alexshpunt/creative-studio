@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "creativeStudio": {
+    "kind": "3d",
+    "files": "scenes"
+  }
+}

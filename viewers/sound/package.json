@@ -1,0 +1,21 @@
+{
+  "name": "llm-sound",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./core/index.js",
+    "./kit": "./kit/index.js"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "cd tests/project && node --test \"../*.test.*js\"",
+    "render": "node tools/render.mjs",
+    "look": "node tools/look.mjs",
+    "check-viewer": "cd tests/project && node ../viewer.mjs",
+    "away": "node tools/away.mjs"
+  },
+  "dependencies": {
+    "fft.js": "^4.0.4",
+    "playwright-core": "^1.62.1"
+  }
+}

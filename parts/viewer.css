@@ -1,0 +1,48 @@
+/* The look of the viewers inside the studio. The rules of Circus are above this in the layer "circus", see circus.css.
+   A viewer keeps its own rules for the places and the sizes. These names of its colors get the colors of Circus. */
+:root {
+  --paper: var(--bg); --plate: var(--bg); --ink: var(--text); --dim: var(--muted); --line: var(--hairline); --wrong: var(--error); --accent: var(--panel-accent);
+  --faint: color-mix(in srgb, var(--text) 25%, var(--bg)); --grid: color-mix(in srgb, var(--text) 8%, transparent);
+  color-scheme: light; font: 13.2px/18.7px 'Segoe UI', system-ui, sans-serif; color: var(--text);
+}
+[data-theme=ink] { color-scheme: dark; }
+body { font: inherit; color: inherit; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+button, input, select { font: inherit; color: inherit; }
+button { white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--row-focus); outline-offset: -2px; }
+h1, h2 { font: inherit; font-weight: 600; }
+input[type=checkbox] { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--chosen-ink); }
+
+/* A panel over the picture: the plate of a menu there. A row of buttons keeps 4px to its edges, as a bar does. */
+.floating { background: var(--composer); border-radius: 9px; box-shadow: var(--raised-edge), 0 8px 26px var(--lift), 0 2px 6px var(--lift); }
+.floating.button-plate, .floating:has(> .button-plate) { gap: 0 4px; padding: 1px 4px; }
+.floating.button-plate { gap: 0; }
+.button-plate { --plate-gap: 3px; }
+.button-plate button { display: flex; align-items: center; justify-content: center; gap: 6px; height: var(--action-hit); min-width: var(--action-width); padding: 0 7px; }
+.button-plate .main-cell { min-width: var(--main-cell, 48px); }
+/* Rows of buttons below each other stand 4px apart too. */
+.button-rows .button-plate { --plate-gap: 2px; }
+.button-rows .button-plate button { height: 30px; }
+button.floating { font: inherit; }
+button.floating:hover { background: var(--hover); }
+button.floating:active { box-shadow: var(--sunken-edge); }
+.clock { padding: 0 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.minibtn[aria-disabled=true] { color: var(--muted); cursor: default; background: none; }
+/* A list of choices of the browser, with the chevron of Circus. */
+select.minibtn { appearance: none; border: 0; padding-right: 20px; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") right 8px center/5.5px 3.3px no-repeat, var(--raised-fill); }
+.minibtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; }
+
+/* A row with its own buttons, as the layers in the side panel of the studio. */
+.item { display: flex; border-radius: 6px; }
+.item:hover { background: var(--hover); }
+.item .eye { color: var(--icon); }
+.item .eye:hover { color: var(--text); }
+.item[data-off] { color: var(--muted); }
+.item:has([aria-pressed=true]) { background: var(--sunken-fill); box-shadow: var(--sunken-edge); }
+
+/* A row of a panel, as in the side panel of the studio. */
+.check { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 6px; cursor: pointer; }
+.check:hover { background: var(--hover); }
+.check:has(:disabled) { background: none; opacity: .45; cursor: default; }
+summary { cursor: pointer; }
+.failure { background: var(--composer); color: var(--error); border-radius: 9px; box-shadow: var(--raised-edge), 0 8px 26px var(--lift), 0 2px 6px var(--lift); }

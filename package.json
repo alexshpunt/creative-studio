@@ -1,0 +1,32 @@
+{
+  "name": "circus-creative-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Animations, 3D models, pictures and sounds that scripts make, in Circus",
+  "license": "Apache-2.0",
+  "circus": {
+    "name": "creative-studio",
+    "title": "Creative Studio",
+    "extensions": [
+      "./circus.js"
+    ],
+    "window": "./window.js",
+    "servers": {
+      "assets": "./server/assets.mjs",
+      "viewer": "./server/viewer.mjs"
+    }
+  },
+  "pi": {
+    "extensions": []
+  },
+  "workspaces": [
+    "viewers/*"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs && npm test --workspaces"
+  },
+  "engines": {
+    "node": ">=22.15"
+  }
+}

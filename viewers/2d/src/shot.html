@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>llm-2d shot</title>
+<script type="importmap">
+{ "imports": { "llm-2d": "/core/index.js", "llm-2d/kit": "/kit/index.js", "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+<script type="module">
+// The page behind tools/shot.mjs: paints what the address asks for and posts it to the server. It never touches /state, which belongs to the user.
+async function shot({ scene, scale, crop, only, sheet, width }) {
+  const [{ PictureRenderer }, { loadScene }] = await Promise.all([import('/core/render.js'), import('/core/scene.js')]); // here, so that a broken core also gets an answer
+  const renderer = await PictureRenderer.open(document.createElement('canvas')), script = await loadScene(scene), times = [];
+  const progress = (name) => times.push([name, performance.now()]);
+  const art = await renderer.load(script, { scale, progress });
+  times.push([null, performance.now()]);
+  if (only && !art.layers.some(({ name }) => name === only)) throw new Error(`There is no layer "${only}". Layers: ${art.layers.map(({ name }) => name).join(', ')}`);
+
+  const [left, top, w, h] = crop ?? [0, 0, ...art.size], zoom = width ? width / w : scale;
+  const picture = async (name) => {
+    await renderer.show({ width: Math.round(w * zoom), height: Math.round(h * zoom), corner: [left, top], zoom, only: name });
+    return renderer.canvas;
+  };
+  const spent = times.slice(0, -1).map(([name, at], i) => [name, Math.round(times[i + 1][1] - at)]);
+  return { url: sheet ? await sheetOf(art, picture) : (await picture(only)).toDataURL('image/png'), spent, missing: art.missing, gpu: renderer.gpuName };
+}
+
+/** All layers side by side, each alone, and the whole picture at the end. */
+async function sheetOf(art, picture) {
+  const names = [...art.layers.map((layer) => layer.name), null], columns = Math.ceil(Math.sqrt(names.length)), GAP = 8, TITLE = 24;
+  const { width, height } = await picture(null), out = document.createElement('canvas'), c = out.getContext('2d');
+  out.width = columns * (width + GAP) + GAP;
+  out.height = Math.ceil(names.length / columns) * (height + TITLE + GAP) + GAP;
+  c.fillStyle = '#1e1e1e';
+  c.fillRect(0, 0, out.width, out.height);
+  c.font = '14px sans-serif';
+  c.fillStyle = '#ededed';
+  for (const [i, name] of names.entries()) {
+    const x = GAP + (i % columns) * (width + GAP), y = GAP + Math.floor(i / columns) * (height + TITLE + GAP), layer = art.layers[i];
+    c.fillText(layer ? `${name}${layer.visible ? '' : ' (helper)'}${layer.blend === 'normal' ? '' : ` · ${layer.blend}`}` : 'picture', x, y + 16);
+    c.drawImage(await picture(name), x, y + TITLE);
+  }
+  return out.toDataURL('image/png');
+}
+const query = new URLSearchParams(location.search);
+const answer = await shot(JSON.parse(query.get('q'))).catch((error) => ({ error: error.message }));
+await fetch(`/shots/${query.get('id')}`, { method: 'POST', body: JSON.stringify(answer) });
+window.close();
+</script>

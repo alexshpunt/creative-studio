@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>llm-anim: FBX</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/viewer.css">
+<script type="importmap">
+{ "imports": { "llm-anim": "/core/index.js", "three": "/node_modules/three/build/three.webgpu.js", "three/webgpu": "/node_modules/three/build/three.webgpu.js", "three/tsl": "/node_modules/three/build/three.tsl.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<nav id="clips" aria-label="FBX files"></nav>
+<div id="shots">
+  <button id="bones" title="Show the bones of the file" aria-pressed="false">Skeleton</button>
+  <button id="script" title="Show the character of the script next to the one of the file" aria-pressed="false">Compare with script</button>
+</div>
+<p id="error" role="alert" hidden></p>
+<footer>
+  <button id="play" title="Play or pause (Space)" aria-label="Play or pause"></button>
+  <input id="time" type="range" min="0" max="1" step="any" value="0" aria-label="Time">
+  <output id="clock"></output>
+</footer>
+<script type="module" src="/src/fbx.js"></script>
+</body>
+</html>
