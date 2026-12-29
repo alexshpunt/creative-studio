@@ -21,9 +21,15 @@ const said = (stream, pattern) => new Promise((resolve, reject) => {
   lines.on('close', () => reject(new Error(`It ended before it said ${pattern}`)));
 });
 
-/** In WSL a Linux browser has no graphics card and draws on the processor, so there it is the browser of Windows, without a window. */
+/** Edge of Windows opens its port on Windows only. WSL reaches it there with mirrored networking, and not with NAT, its default. */
+function reachesEdge() {
+  if (!existsSync(EDGE)) return false;
+  try { return execFileSync('wslinfo', ['--networking-mode'], { encoding: 'utf8' }).trim() === 'mirrored'; } catch { return false; } // an old WSL has no wslinfo and only NAT
+}
+
+/** In WSL a Linux browser has no graphics card and draws on the processor, so there it is the browser of Windows, without a window, if WSL reaches it. */
 async function openBrowser() {
-  if (process.env.CHROME || !existsSync(EDGE)) {
+  if (process.env.CHROME || !reachesEdge()) {
     const browser = await chromium.launch({ executablePath: process.env.CHROME, args: [...FLAGS, ...process.platform === 'linux' ? ON_PROCESSOR : []] });
     return { browser, close: () => browser.close() };
   }
