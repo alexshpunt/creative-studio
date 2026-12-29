@@ -1,4 +1,4 @@
-// From a script to samples. The format of a piece is in AGENTS.md.
+// From a script to samples. The format of a piece is in the skill make-sound.
 import { limit, duck } from './dynamics.js';
 import { hz, midi } from './music.js';
 import { random } from './random.js';

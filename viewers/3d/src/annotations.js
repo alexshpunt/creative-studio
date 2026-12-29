@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 
-// Comments of Agent Creative Studio on a model. The studio has the pins and the popup, and lies over this page.
+// Comments of the app around this page on a model. The studio has the pins and the popup, and lies over this page.
 // Here is only what needs the model: what is under the pointer, where a place is on the screen now, the way back to it, and a picture.
 // A place belongs to a part by its name, so it moves with the part, and it is gone when the part is gone.
 

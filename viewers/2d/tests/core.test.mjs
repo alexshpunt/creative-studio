@@ -32,11 +32,11 @@ test('mixing begins and ends at the given colours', () => {
   assert.ok(g > r && g > b, 'blue and yellow paint give green');
 });
 
-test('AGENTS.md names every tool of the kit and every blend mode', async () => {
-  const text = await readFile(new URL('../AGENTS.md', import.meta.url), 'utf8'), kit = await readFile(new URL('../kit/index.js', import.meta.url), 'utf8');
+test('the skill names every tool of the kit and every blend mode', async () => {
+  const text = await readFile(new URL('../../../skills/paint-2d/SKILL.md', import.meta.url), 'utf8'), kit = await readFile(new URL('../kit/index.js', import.meta.url), 'utf8');
   const names = [...kit.matchAll(/export \{ (.+?) \}/g)].flatMap(([, list]) => list.split(', '));
   assert.ok(names.length > 10);
-  for (const name of [...names, ...BLENDS]) assert.match(text, new RegExp(`\\b${name}\\b`), `"${name}" is not in AGENTS.md`);
+  for (const name of [...names, ...BLENDS]) assert.match(text, new RegExp(`\\b${name}\\b`), `"${name}" is not in the skill`);
 });
 
 test('a line gives its height, also outside of its ends', () => {

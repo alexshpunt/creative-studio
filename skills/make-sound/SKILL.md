@@ -1,18 +1,23 @@
+---
+name: make-sound
+description: Use when you make or change music or a sound effect.
+---
+
 # Sounds as scripts
 
 How to make music and sound effects for Creative Studio. Every sound is a script. The user listens and says what is wrong, you edit the script, and the viewer plays the new version.
 
-ENGINE in this guide is the folder of this file. **Run every command in the folder of the project**, such as `node ENGINE/tools/look.mjs NAME`. The project needs no install: a work imports the engine by its name.
+ENGINE in this guide is the folder `../../viewers/sound` from this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/look.mjs NAME`. The project needs no install: a work imports the engine by its name.
 
 ## The project
 
-A project is a folder whose `package.json` has this field:
+A project is a folder with works of one kind. If there is none for this work, make one: a folder with `sounds/` and a `package.json` that has this field:
 
 ```json
 { "private": true, "type": "module", "creativeStudio": { "kind": "sound", "files": "sounds" } }
 ```
 
-The user looks at the works in Creative Studio in Circus. It shows a changed file at once. A comment of the user comes to you as a message with a picture and the place that it means.
+The user looks at the works in the viewer, a page in the browser. It shows a changed file at once. Run `node ENGINE/server.mjs` in the background in the folder of the project, and give the user the address that it prints. If the port is taken, set `PORT`. An app that shows the viewer itself starts it itself, and a comment of the user there comes to you as a message with a picture and the place that it means.
 
 The tools need a browser for pictures. In WSL some of them use Edge or Chrome of Windows, because a browser of Linux gets no graphics card there. Elsewhere run `npx playwright-core install chromium` once in ENGINE, or name a browser in `CHROME`. A browser of Linux draws these pictures on the processor, which is slower. The pictures and other results go to `.local/` of the project. Keep this folder out of Git.
 

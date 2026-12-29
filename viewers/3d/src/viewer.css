@@ -43,7 +43,7 @@ footer { left: var(--edge); right: var(--edge); bottom: var(--edge); height: 40p
 [data-studio] #error { left: var(--edge); }
 @media (max-width: 560px) { #scenes { top: 72px; } #lens { top: auto; bottom: 72px; max-height: 40vh; } #error { left: var(--edge); } #stats { display: none; } }
 
-/* The look of the page alone. In Agent Creative Studio the controls have the look of the studio: look.js. */
+/* The look of the page alone. In an app the controls have the look of the app: look.js. */
 :where(:root:not([data-look])) {
   --plate: #f8f7f4; --ink: #26282c; --dim: #5d6067; --line: #26282c26; --hover: #26282c12; --accent: #2f6fb3; --wrong: #8c2323;
   font: 14px/1.4 system-ui, 'Segoe UI', sans-serif; color: var(--ink);

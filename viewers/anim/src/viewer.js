@@ -14,11 +14,11 @@ import { LAYERS, World } from '../core/world.js';
 const FRAME = 1 / 30;
 const $ = (id) => document.getElementById(id);
 const saved = JSON.parse(sessionStorage.getItem('view') ?? '{}');
-// Agent Creative Studio shows this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
+// An app can show this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
 const inStudio = new URLSearchParams(location.search).has('studio');
 document.documentElement.toggleAttribute('data-studio', inStudio);
 const wanted = () => (inStudio ? decodeURIComponent(location.hash.slice(1)) : '');
-let studio = null; // the comments of Agent Creative Studio. With them a click on the stage marks a place on this frame
+let studio = null; // the comments of the app around this page. With them a click on the stage marks a place on this frame
 
 // Stage
 
@@ -428,7 +428,7 @@ window.sheet = async ({ clip: wanted, views, frames, from, to, size, focus, trai
   return canvas.toDataURL('image/png');
 };
 
-// Comments of Agent Creative Studio, see annotations.js.
+// Comments of the app around this page, see annotations.js.
 
 let opened = null, moments = []; // the place of the open comment, the frames with comments in the order of time
 const go = (time) => { setPlaying(false); show(time); };

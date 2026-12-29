@@ -8,7 +8,7 @@ const EYE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8C3 5.2 5
 const ROOM = 16, DETAIL = 1.5; // px around the picture; pixels per unit, so that a closer look still shows something new
 const CLICK = 4;               // px: a press that moves less is a click
 
-// Agent Creative Studio shows this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
+// An app can show this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
 const inStudio = new URLSearchParams(location.search).has('studio');
 document.documentElement.toggleAttribute('data-studio', inStudio);
 

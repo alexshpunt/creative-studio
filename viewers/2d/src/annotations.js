@@ -1,4 +1,4 @@
-// Comments of Agent Creative Studio on a picture. The studio has the pins and the popup, and lies over this page.
+// Comments of the app around this page on a picture. The studio has the pins and the popup, and lies over this page.
 // A place is a point of the picture in its units. It is gone when the picture no longer reaches it.
 
 const LONGEST = 1600; // px of the picture for the agent

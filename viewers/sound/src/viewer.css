@@ -62,7 +62,7 @@ footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: cente
   [data-look] body { height: 100vh; min-height: 0; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); } /* the player stays in view */
 }
 
-/* The look of the page alone. In Agent Creative Studio the controls have the look of the studio: look.js. */
+/* The look of the page alone. In an app the controls have the look of the app: look.js. */
 :where(:root:not([data-look])) {
   color-scheme: light dark;
   --paper: light-dark(#e9e7e1, #17181a); --plate: light-dark(#f8f7f4, #212326); --ink: light-dark(#26282c, #e6e4de); --dim: light-dark(#5e6168, #a0a3a9);

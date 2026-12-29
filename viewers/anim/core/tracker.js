@@ -9,7 +9,7 @@ import { dress } from './body.js';
 import { MASS, shove } from './forces.js';
 import { project } from '../tools/project.mjs';
 
-const HOME = pathToFileURL(`${project}/models/anatomic-soma/`); // the model is not a part of the engine, see AGENTS.md
+const HOME = pathToFileURL(`${project}/models/anatomic-soma/`); // the model is not a part of the engine, see the skill animate-character
 export const RATE = 960, CONTROL = 32; // steps of the physics in a second, and for each decision of the network
 const LIFT = 0.03; // its hip joints are 3 cm nearer to the sole than ours
 const HIP = new THREE.Vector3(0.0261, 0, -0.0837); // the middle of its hip joints in its pelvis

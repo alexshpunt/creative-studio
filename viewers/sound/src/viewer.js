@@ -12,12 +12,12 @@ const MARKS = [100, 1000, 10000]; // hertz, beside the spectrogram
 
 const player = new Player();
 const url = new URL(location);
-// Agent Creative Studio shows this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
+// An app can show this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
 const inStudio = url.searchParams.has('studio');
 document.documentElement.toggleAttribute('data-studio', inStudio);
 let pieces = [], name = '', piece = null, view = { from: 0, to: 1 }, colors = palette(), asked = 0;
 let muted = new Set(), solo = new Set();
-let studio = null; // the comments of Agent Creative Studio. With them a press on a lane marks a place, and only the ruler moves the playback
+let studio = null; // the comments of the app around this page. With them a press on a lane marks a place, and only the ruler moves the playback
 let preview = null; // { from, to, row }: the part that the user draws for a comment
 let blind = ''; // why there are no pictures; the sound plays without them
 

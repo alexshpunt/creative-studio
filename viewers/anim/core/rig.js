@@ -1,5 +1,5 @@
 // The biped: bones, cubes, and `apply(pose)`, which turns a pose object into bone rotations.
-// Channel names, units and signs are documented in AGENTS.md. Y is up, the character faces +Z, its left is +X.
+// Channel names, units and signs are documented in the skill animate-character. Y is up, the character faces +Z, its left is +X.
 import * as THREE from 'three';
 
 const rad = THREE.MathUtils.degToRad;

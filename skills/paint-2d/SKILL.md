@@ -1,18 +1,23 @@
+---
+name: paint-2d
+description: Use when you paint or change a 2D picture, an illustration or a background.
+---
+
 # Pictures as scripts
 
 How to paint 2D pictures for Creative Studio. Every picture is a set of scripts: no image model, no hand-made assets. The user looks at the picture and says what is wrong, you change the layer, and the viewer paints it again.
 
-ENGINE in this guide is the folder of this file. **Run every command in the folder of the project**, such as `node ENGINE/tools/shot.mjs NAME`. The project needs no install: a work imports the engine by its name.
+ENGINE in this guide is the folder `../../viewers/2d` from this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/shot.mjs NAME`. The project needs no install: a work imports the engine by its name.
 
 ## The project
 
-A project is a folder whose `package.json` has this field:
+A project is a folder with works of one kind. If there is none for this work, make one: a folder with `scenes/` and a `package.json` that has this field:
 
 ```json
 { "private": true, "type": "module", "creativeStudio": { "kind": "2d", "files": "scenes" } }
 ```
 
-The user looks at the works in Creative Studio in Circus. It shows a changed file at once. A comment of the user comes to you as a message with a picture and the place that it means.
+The user looks at the works in the viewer, a page in the browser. It shows a changed file at once. Run `node ENGINE/server.mjs` in the background in the folder of the project, and give the user the address that it prints. If the port is taken, set `PORT`. An app that shows the viewer itself starts it itself, and a comment of the user there comes to you as a message with a picture and the place that it means.
 
 The tools need a browser for pictures. In WSL some of them use Edge or Chrome of Windows, because a browser of Linux gets no graphics card there. Elsewhere run `npx playwright-core install chromium` once in ENGINE, or name a browser in `CHROME`. A browser of Linux draws these pictures on the processor, which is slower. The Python tools need `pillow`. The pictures and other results go to `.local/` of the project. Keep this folder out of Git.
 

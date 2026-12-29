@@ -1,4 +1,4 @@
-// Comments of Agent Creative Studio on a sound. The studio has the pins, the bands and the popup, and lies over this page.
+// Comments of the app around this page on a sound. The studio has the pins, the bands and the popup, and lies over this page.
 // A place is a lane and a moment (`from`) or a part (`from`, `to`) in seconds. It is gone when the track is gone or the sound ends before it.
 
 const SHORTEST = 0.05; // seconds of a part

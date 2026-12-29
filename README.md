@@ -1,58 +1,58 @@
-# Creative Studio for Circus
+# Creative Studio
 
-Shows the animations, 3D models, pictures and sounds that scripts make, inside [Circus](https://github.com/alexshpunt/circus-app). An agent writes a script, and the user plays it, turns it, and comments on a frame, a part or a moment.
+Animations, 3D models, pictures and sounds that agents make as scripts. An agent writes a script, and the user plays it, turns it or listens to it in the browser and says what to change. There are no binary sources and no hidden state: the same script gives the same result.
 
-- **The page of all works**: the button in the head of the sidebar. It shows the works of all projects of the sidebar, without an agent. The tabs move and split. The comments wait here until **Send comments** gives them to a chat of the project. **Work in a chat** goes on with the open work in a chat.
-- **A chat that works in the studio**: `Work in Creative Studio` in the menu of the chat, in its "⋯" menu, or in the menu of a file. The sidebar shows only the works of its project, the side panel gets the room, and the comments go into the next message. Each chat keeps this until **Leave Creative Studio**, also after a restart.
-- **Files** shows such a script as what it makes.
-
-## Start a project
-
-A project is a folder with works of one kind. Its `package.json` says which kind and where they are:
-
-```json
-{ "private": true, "type": "module", "creativeStudio": { "kind": "anim", "files": "animations" } }
-```
-
-| `kind` | `files` | Works | Guide for the agent |
-| --- | --- | --- | --- |
-| `anim` | `animations` | Animations of a character | [viewers/anim/AGENTS.md](viewers/anim/AGENTS.md) |
-| `3d` | `scenes` | 3D models and scenes | [viewers/3d/AGENTS.md](viewers/3d/AGENTS.md) |
-| `2d` | `scenes` | Pictures | [viewers/2d/AGENTS.md](viewers/2d/AGENTS.md) |
-| `sound` | `sounds` | Music and sound effects | [viewers/sound/AGENTS.md](viewers/sound/AGENTS.md) |
-
-A guide has the format of a work, the tools, and rules for a good result. Write its path into the `AGENTS.md` of the project, so that each agent reads it first. Add the project to the sidebar of Circus, and its works are on the page. A folder can hold several projects.
-
-Small examples are in `viewers/*/tests/project/`.
-
-## How it works
-
-- `window.js` is the half in the window: the button, the works of all projects, the viewers that run, and what each chat remembers.
-- `circus.js` is the half in each chat. `page.js` is the page, `viewer.js` one work with its comments, and `outbox.js` the comments that wait for a chat.
-- `viewers/` has the four engines. Each one has the library that the works import, the page that shows them, and the tools of the agent.
-- `server/assets.mjs` finds the works and tells about each change. `server/viewer.mjs` runs the viewer of one project and adds the files of `parts/` to its address: the look of Circus and the comments.
-- Both listen only on this computer, at an address that Circus asks for and closes. A viewer runs only while somebody looks at its works.
-
-A work is code that runs on your computer. So open only projects that you trust, as with an agent.
+| Engine | Works | Skill for the agent |
+| --- | --- | --- |
+| `anim` | Animations of a character, with physics, cameras, video and FBX | [animate-character](skills/animate-character/SKILL.md) |
+| `3d` | 3D models and scenes | [model-3d](skills/model-3d/SKILL.md) |
+| `2d` | Pictures | [paint-2d](skills/paint-2d/SKILL.md) |
+| `sound` | Music and sound effects | [make-sound](skills/make-sound/SKILL.md) |
 
 ## Install
 
-```bash
-pi install git:github.com/alexshpunt/circus-creative-studio
+It needs Node.js 22.15 or newer.
+
+- **Pi**: `pi install git:github.com/alexshpunt/creative-studio`. Pi then offers the four skills in each folder.
+- **Another agent**: clone this repository, run `npm install --omit=dev` in it, and tell the agent the path of the skill.
+- **Without npm**: the [archive of a release](https://github.com/alexshpunt/creative-studio/releases) has all libraries. Unpack it.
+
+Some tools need more. The tools for pictures need a browser: `npx playwright-core install chromium`. The loudness of sounds and the video need `ffmpeg`. The Python tools for pictures and models need `pip install pillow numpy scipy`.
+
+## Make something
+
+Ask the agent, such as "Make a 3D model of a wooden stool". The skill tells it the format of a work, the tools and the rules for a good result.
+
+The works are in a project: a folder with works of one kind. Its `package.json` says which kind and where they are:
+
+```json
+{ "private": true, "type": "module", "creativeStudio": { "kind": "3d", "files": "scenes" } }
 ```
 
-Then start Circus again. Settings can turn it off. The package is in `~/.pi/agent/git/github.com/alexshpunt/circus-creative-studio`, and the guides for the agent are there too.
+`files` is `animations` for `anim`, `scenes` for `3d` and `2d`, and `sounds` for `sound`. The project needs no install: a work imports the engine by its name.
 
-It also works from a folder of your own: clone it, run `npm install --omit=dev` there, and add the path to `packages` in `~/.pi/agent/settings.json`.
+## Look at the works
 
-It needs Node.js 22.15 or newer. The tools for pictures need a browser: `npx playwright-core install chromium`. The loudness of sounds needs `ffmpeg`. The Python tools for pictures and models need `pip install pillow numpy scipy`.
+Run the viewer of the engine in the folder of the project, and open the address that it prints:
 
-## Work on the package
+```bash
+node <creative-studio>/viewers/3d/server.mjs
+```
 
-- `npm test` runs the tests of the programs and of the four engines.
-- `node tools/look.mjs <checkout of Circus>` takes the look of the controls for the viewers from Circus into `parts/circus.css`. Run it after Circus changed its look. Do not edit this file by hand.
-- `checks/studio.cjs` runs the package in the real Circus. Run it in a checkout of Circus. It uses the examples.
-- `checks/pictures.mjs` runs the tools that make pictures for the agent.
+It shows a changed script at once. `PORT` sets another port. The viewer listens only on this computer. To try it, run it in `viewers/3d/tests/project`: each engine has such a small example.
+
+A work is code that runs on your computer. So open only projects that you trust, as with an agent.
+
+## Show the viewer in an app
+
+An app can start the viewer and show its page in a frame, with its own look and with comments on a part or a moment. See `src/look.js` and `src/annotations.js` of an engine.
+
+## Work on the studio
+
+- `viewers/` has the engines. Each one has the library that the works import (`core`, `kit`), the page that shows them (`src`) and the tools of the agent (`tools`).
+- `npm test` runs the unit tests.
+- `checks/pictures.mjs` runs the tools that make pictures. `CHROME` names the browser.
+- A tag such as `v1.2.3` makes a release with the archive.
 
 ## Licence
 

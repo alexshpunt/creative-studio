@@ -1,4 +1,4 @@
-Creative Studio for Circus
+Creative Studio
 
 viewers/3d/kit/face.json has the mesh and the mean landmarks of the face of MediaPipe,
 https://github.com/google-ai-edge/mediapipe, Copyright The MediaPipe Authors, Apache License 2.0.

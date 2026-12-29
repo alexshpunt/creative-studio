@@ -38,7 +38,7 @@ nav button, .layer button { min-width: 0; overflow: hidden; text-overflow: ellip
   #error { left: 16px; right: 16px; top: auto; bottom: 64px; max-width: none; }
 }
 
-/* The look of the page alone. In Agent Creative Studio the controls have the look of the studio: look.js. */
+/* The look of the page alone. In an app the controls have the look of the app: look.js. */
 :where(:root:not([data-look])) {
   --plate: #1e1e1e; --ink: #ededed; --dim: #a3a3a3; --line: #ffffff24; --hover: #ffffff14; --accent: #ffd166;
   font: 14px/1.4 system-ui, 'Segoe UI', sans-serif; color: var(--ink);

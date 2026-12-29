@@ -1,4 +1,4 @@
-// Agent Creative Studio shows this page as /?studio=THEME#NAME, and the controls take the look of the studio from its own file.
+// An app can show this page as /?studio=THEME#NAME, and the controls take the look of the studio from its own file.
 // The page writes the link itself, so the browser waits for the file before it draws or starts the viewer. Without the file, the page keeps its own look.
 // With parts=here the files of the studio are at the own address: an app that runs this server itself puts them there.
 {

@@ -1,5 +1,5 @@
 // Everything a file in animations/ puts on the stage, for any moment in time.
-// A file with only `pose` is a scene with one actor on the empty floor. The format is in AGENTS.md.
+// A file with only `pose` is a scene with one actor on the empty floor. The format is in the skill animate-character.
 //
 // An actor is built in layers: the scripted pose and placement, then physics, contacts and collisions.
 // Each layer works only in its time windows and with its weight; `on` switches a whole layer off.

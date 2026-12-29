@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 
-// Comments of Agent Creative Studio on an animation. The studio has the pins and the popup, and lies over this page.
+// Comments of the app around this page on an animation. The studio has the pins and the popup, and lies over this page.
 // A place belongs to one frame, as a comment on a film in Agent Runner, and there to a body part or a prop by its name.
 // It is gone when the script has no such part any more or ends before that frame. The pins show only on their frame.
 

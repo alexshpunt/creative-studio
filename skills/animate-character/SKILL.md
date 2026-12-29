@@ -1,18 +1,23 @@
+---
+name: animate-character
+description: Use when you make or change an animation of a character, a scene with characters, or its video or FBX.
+---
+
 # Character animation as scripts
 
 How to animate a character for Creative Studio. Every animation is a script. The user watches the character and says what is wrong, you edit the script, and the viewer picks up the change.
 
-ENGINE in this guide is the folder of this file. **Run every command in the folder of the project**, such as `node ENGINE/tools/check.mjs NAME`. The project needs no install: a work imports the engine by its name.
+ENGINE in this guide is the folder `../../viewers/anim` from this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/check.mjs NAME`. The project needs no install: a work imports the engine by its name.
 
 ## The project
 
-A project is a folder whose `package.json` has this field:
+A project is a folder with works of one kind. If there is none for this work, make one: a folder with `animations/` and a `package.json` that has this field:
 
 ```json
 { "private": true, "type": "module", "creativeStudio": { "kind": "anim", "files": "animations" } }
 ```
 
-The user looks at the works in Creative Studio in Circus. It shows a changed file at once. A comment of the user comes to you as a message with a picture and the place that it means.
+The user looks at the works in the viewer, a page in the browser. It shows a changed file at once. Run `node ENGINE/server.mjs` in the background in the folder of the project, and give the user the address that it prints. If the port is taken, set `PORT`. An app that shows the viewer itself starts it itself, and a comment of the user there comes to you as a message with a picture and the place that it means.
 
 The tools need a browser for pictures. In WSL some of them use Edge or Chrome of Windows, because a browser of Linux gets no graphics card there. Elsewhere run `npx playwright-core install chromium` once in ENGINE, or name a browser in `CHROME`. The pictures and other results go to `.local/` of the project. Keep this folder out of Git.
 

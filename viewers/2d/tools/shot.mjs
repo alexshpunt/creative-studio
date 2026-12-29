@@ -30,7 +30,7 @@ const { values: options, positionals: [scene] } = parseArgs({
 });
 if (!scene) throw new Error('Name a scene: node tools/shot.mjs hut');
 const home = join(project, 'scenes', scene);
-if (!existsSync(join(home, 'scene.js'))) throw new Error(`There is no ${home}/scene.js${existsSync(`${home}.js`) ? '. A scene is a folder with a file for every layer, see AGENTS.md' : ''}`);
+if (!existsSync(join(home, 'scene.js'))) throw new Error(`There is no ${home}/scene.js${existsSync(`${home}.js`) ? '. A scene is a folder with a file for every layer, see the skill paint-2d' : ''}`);
 const crop = options.crop?.split(',').map(Number);
 if (crop && (crop.length !== 4 || crop.some(Number.isNaN))) throw new Error('--crop is x,y,width,height');
 const width = options.width ? Number(options.width) : options.sheet ? 480 : undefined;

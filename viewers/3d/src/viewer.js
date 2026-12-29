@@ -20,7 +20,7 @@ const RATE = 60, IDLE_RATE = 30; // frames per second of a moving scene, in fron
 const BLINK = 700; // ms of the model, and then of the reference
 const headless = navigator.webdriver;
 const saved = JSON.parse(sessionStorage.getItem('view') ?? '{}');
-// Agent Creative Studio shows this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
+// An app can show this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
 const inStudio = new URLSearchParams(location.search).has('studio');
 document.documentElement.toggleAttribute('data-studio', inStudio);
 

@@ -1,0 +1,25 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+      - run: npm test
+      # With its libraries, so that a machine needs no npm. None of them has a program for one system.
+      - run: |
+          name=creative-studio-${GITHUB_REF_NAME#v}
+          mkdir out
+          tar --exclude=./.git --exclude=./.github --exclude=./out --transform "s,^\.,$name," -czf "out/$name.tar.gz" .
+          cd out && sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256"
+      - run: gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
