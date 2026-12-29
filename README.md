@@ -50,7 +50,7 @@ An app can start the viewer and show its page in a frame, with its own look and 
 ## Work on the studio
 
 - `viewers/` has the engines. Each one has the library that the works import (`core`, `kit`), the page that shows them (`src`) and the tools of the agent (`tools`).
-- `npm test` runs the unit tests.
+- `npm test` runs the unit tests. They need the Python packages above.
 - `checks/pictures.mjs` runs the tools that make pictures. `CHROME` names the browser.
 - A tag such as `v1.2.3` makes a release with the archive.
 

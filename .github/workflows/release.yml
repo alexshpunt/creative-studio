@@ -12,6 +12,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.13
+      - run: pip install pillow numpy scipy
       - run: npm ci --omit=dev
       - run: npm test
       # With its libraries, so that a machine needs no npm. None of them has a program for one system.
