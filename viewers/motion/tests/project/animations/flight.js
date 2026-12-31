@@ -1,7 +1,12 @@
-import { animation, follow, keyframes } from 'llm-motion';
+import { animation, follow } from 'llm-motion';
 
 const route = 'M52 136C135 231 284 92 369 82C492 68 420 237 332 163C252 96 385 24 490 76S622 109 708 45';
-const progress = keyframes([[0, 0], [4, 1]]);
+
+function ease(t) {
+  const u = Math.max(0, Math.min(1, t));
+  return u ** 3 * (10 - 15 * u + 6 * u ** 2);
+}
+const progress = time => ease(time / 4);
 
 export default animation({
   width: 760, height: 278, duration: 4,
@@ -31,14 +36,20 @@ export default animation({
   `,
   layers: {
     background: { name: 'Sky' },
-    sun: { name: 'Sun' },
+    sun: { name: 'Sun', tracks: [
+      { id: 'height', name: 'Rise and fall', keys: [0, 2, 4] },
+      { id: 'light', name: 'Dim and brighten', start: 1, end: 3, keys: [1, 2.5, 3] },
+    ] },
     clouds: { name: 'Clouds' },
     near: { name: 'Near' }, far: { name: 'Far' },
     small: { name: 'Wisp', start: 1, end: 3 },
     hills: { name: 'Hills' },
-    path: { name: 'Route' }, trail: { name: 'Trail' },
+    path: { name: 'Route' },
+    trail: { name: 'Trail', tracks: [
+      { id: 'draw', name: 'Draw trail', keys: [0, 4] },
+    ] },
     plane: { name: 'Plane', tracks: [
-      { name: 'Follow path', keys: [0, 4] },
+      { id: 'flight', name: 'Follow path', keys: [0, 4] },
       { id: 'turn', name: 'Turn', keys: [0, 4] },
     ] },
     wing: { name: 'Wing' }, fold: { name: 'Fold' },
@@ -47,8 +58,8 @@ export default animation({
     plane: { transform: follow(route, progress) },
     trail: { 'stroke-dasharray': (time) => `${progress(time)} 1` },
     sun: {
-      cy: keyframes([[0, 152], [2, 112], [4, 128]]),
-      opacity: keyframes([[1, 1], [2.5, .65], [3, 1]]),
+      cy: time => 152 - 40 * ease(time / 2) + 16 * ease((time - 2) / 2),
+      opacity: time => 1 - .35 * ease((time - 1) / 1.5) + .35 * ease((time - 2.5) / .5),
     },
   },
 });

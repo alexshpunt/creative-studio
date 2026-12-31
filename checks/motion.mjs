@@ -39,6 +39,20 @@ try {
   await page.waitForFunction(() => document.getElementById('time').valueAsNumber > 0);
   await page.keyboard.press('Space');
   if (sample) {
+    // Compare the distances the plane travels in equal time intervals at each end.
+    const spacing = fractions => slider.evaluate((input, times) => {
+      const points = times.map(time => {
+        input.value = time;
+        input.dispatchEvent(new Event('input'));
+        const { e, f } = document.querySelector('#plane').transform.baseVal[0].matrix;
+        return [e, f];
+      });
+      return points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
+    }, fractions);
+    const [a, b, c] = await spacing([0, .05, .1, .15]);
+    const [d, e, f] = await spacing([.85, .9, .95, 1]);
+    assert.ok(0 < a && a < b && b < c, `takeoff: ${a}, ${b}, ${c}`);
+    assert.ok(d > e && e > f && f > 0, `landing: ${d}, ${e}, ${f}`);
     for (const width of [1000, 340]) {
       await page.setViewportSize({ width, height: 480 });
       const pose = async (x, y, angle, sun) => {
