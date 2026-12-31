@@ -42,6 +42,12 @@ The tools need a browser for pictures. In WSL some of them use Edge or Chrome of
 
 A comment of the user names the track, the time and the beats.
 
+The viewer shows each entry of `tracks` as a layer with a mute button and a solo button. The layer opens to show when its notes play. The name of the entry is the name of the layer and its ID:
+
+- Give each part that the user can want to hear alone a track of its own, such as the crack and the tail of an explosion. Name it after what it is.
+- Keep the name when you change a track. The viewer then keeps its mute, its solo and its selection. Do not add an empty track only to show a layer.
+- With a mute or a solo the user hears the tracks without the `master`. `/state` tells you the selected track (`track`), the track in solo (`solo`) and all tracks that the user does not hear (`muted`).
+
 When the computer is busy, `node ENGINE/tools/away.mjs look NAME` does the same on another one, also for `render`. It copies the engine and the project there over SSH and brings the results back. Write the place to `.local/away` as `HOST:FOLDER`.
 
 ## A piece

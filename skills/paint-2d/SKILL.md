@@ -21,7 +21,7 @@ A project is a folder with works of one kind. If there is none for this work, ma
 { "private": true, "type": "module", "creativeStudio": { "kind": "2d", "files": "scenes" } }
 ```
 
-The user looks at the works in the viewer, a page in the browser. It shows a changed file at once. Run `node ENGINE/server.mjs` in the background in the folder of the project, and give the user the address that it prints. If the port is taken, set `PORT`. An app that shows the viewer itself starts it itself, and a comment of the user there comes to you as a message with a picture and the place that it means.
+The user looks at the works in the viewer, a page in the browser. It shows a changed file at once and lists the layers of the picture: the user selects one there or in the picture, hides it, or shows it alone. Run `node ENGINE/server.mjs` in the background in the folder of the project, and give the user the address that it prints. If the port is taken, set `PORT`. An app that shows the viewer itself starts it itself, and a comment of the user there comes to you as a message with a picture and the place that it means.
 
 The tools need a browser for pictures. In WSL some of them use Edge or Chrome of Windows, because a browser of Linux gets no graphics card there. Elsewhere run `npx playwright-core install chromium` once in ENGINE, or name a browser in `CHROME`. A browser of Linux draws these pictures on the processor, which is slower. The Python tools need `pillow`. The pictures and other results go to `.local/` of the project. Keep this folder out of Git.
 
@@ -41,7 +41,7 @@ The tools need a browser for pictures. In WSL some of them use Edge or Chrome of
 2. Take a shot and look at it (below). First the whole, then the places that changed at `--scale 2` or `3`.
 3. Commit at every state that is worth keeping.
 
-A comment of the user names the point in the units of the picture.
+A comment of the user names the point in the units of the picture. Outside of an app, `/state` of the viewer tells what the user looks at: `pin` is the last point that the user clicked, `selected` the layer, `only` the layer that shows alone, and `hidden` the layers that the user has hidden.
 
 ### A new picture, stage by stage
 
@@ -50,6 +50,7 @@ A comment of the user names the point in the units of the picture.
 3. **Layers, one after another**: write one file, take a shot, look, correct, commit. Then the next one. Begin with the large ones that decide the light and the composition, and leave small details for the end.
 4. **Together**: the whole picture, then the places where layers meet.
 
+- The user sees the names of the layers in the viewer. Name each one after the thing that it paints, such as `roof`, and not `layer2`. What the user must select or hide alone is a layer of its own.
 - One write is one file, and one file is one element. Never write several layers, or a whole picture, in one answer. If a file would become long, it holds more than one element: split it (the head is `face`, `eyes`, `mouth`, `brows`, `fringe`).
 - After an interruption, a shot tells what is left: `Not painted yet: …`. Read `scene.js` and the shared files, and go on with the next missing layer.
 - To change one element, read and edit only its file. Edit the lines that change; do not write the file again.
@@ -145,7 +146,7 @@ Options of every layer:
 | `opacity` | 0..1 |
 | `clip: 'land'` | shows only where that layer has paint |
 | `filters: [blur(6), roughen(3, 16)]` | change the finished layer. An own filter is `{ code, values }` whose code reads `layer(p)` |
-| `visible: false` | a helper: others read it, the picture does not show it |
+| `visible: false` | a helper: others read it, the picture does not show it. In the viewer it is marked "(helper)" and starts hidden |
 
 A layer name is one word such as `farHills`, not `below`, `layer` or a reserved word of WGSL (`self`, `from`, `shared` …).
 

@@ -4,6 +4,7 @@ import { blendCode } from './blend.js';
 import { createBrush, STROKES } from './brush.js';
 import { rgb } from './color.js';
 import { Gpu } from './gpu.js';
+import { boundsOf, layerAt, strengthAt } from './pick.js';
 import { describe } from './picture.js';
 import { random } from './random.js';
 import { repaint } from './repaint.js';
@@ -32,6 +33,17 @@ fn chance(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.0671
   }
   let tile = floor(at.xy / 8.0); let board = select(0.5, 0.42, (tile.x + tile.y) % 2.0 < 1.0);
   return vec4f(c.rgb + board * (1.0 - c.a) + (chance(at.xy) - 0.5) / 255.0, 1.0);
+}`;
+
+// What one layer brings into the picture, one pixel per unit, from `corner` on.
+const PART = /* wgsl */ `
+struct Plan { corner: vec2f, size: vec2f, opacity: f32, clipped: f32 }
+@group(0) @binding(0) var<uniform> plan: Plan;
+@group(0) @binding(2) var layer: texture_2d<f32>;
+@group(0) @binding(3) var stencil: texture_2d<f32>;
+@fragment fn main(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let p = (plan.corner + at.xy) / plan.size;
+  return textureSampleLevel(layer, smoothly, p, 0.0) * plan.opacity * select(1.0, textureSampleLevel(stencil, smoothly, p, 0.0).a, plan.clipped > 0.0);
 }`;
 
 const finite = (v) => (Number.isFinite(v) ? v : fail(`${v} is not a number for a shader`));
@@ -112,7 +124,7 @@ export class PictureRenderer {
     return art;
   }
 
-  /** Puts the layers on each other again. `hidden` is a set of names to leave out. Only layers that read what is below them are painted again. */
+  /** Puts the layers on each other again. `hidden` is the set of all names to leave out; without it these are the helpers. Only layers that read what is below them are painted again. */
   compose({ hidden, progress }) {
     return this.#compose(this.#shown, { hidden, progress });
   }
@@ -128,7 +140,29 @@ export class PictureRenderer {
     await this.#gpu.draw({ code: DISPLAY, target, draws: [{ textures: [only ? layers.get(only).target : result], numbers: [...corner, ...art.size, zoom, scale] }] });
   }
 
-  async #compose(run, { hidden = new Set(), progress = () => {}, fresh = false }) {
+  /** The name of the layer that the user sees at a point of the picture, or null. `isShown(name)` tells which layers count. */
+  async pick([x, y], isShown) {
+    const run = this.#shown, layers = run.art.layers.filter(({ name }) => isShown(name)).toReversed();
+    if (x < 0 || y < 0 || x >= run.art.size[0] || y >= run.art.size[1]) return null;
+    const found = await Promise.all(layers.map(async (layer) => ({ layer, strength: strengthAt(layer.blend, await this.#part(run, layer, [x - 0.5, y - 0.5], 1, 1)) })));
+    return layerAt(found)?.name ?? null;
+  }
+
+  /** The box [x, y, width, height] in units around what a layer paints, or null for an empty one. */
+  async bounds(name) {
+    const run = this.#shown, { layer } = run.layers.get(name), [width, height] = run.art.size.map(Math.ceil);
+    return boundsOf(layer.blend, await this.#part(run, layer, [0, 0], width, height), width, height);
+  }
+
+  async #part(run, { name, opacity, clip }, corner, width, height) {
+    const target = run.layers.get(name).target, stencil = clip ? run.layers.get(clip).target : target, part = this.#gpu.target(width, height, 'rgba8unorm');
+    await this.#gpu.draw({ code: PART, target: part, draws: [{ textures: [target, stencil], numbers: [...corner, ...run.art.size, opacity, clip ? 1 : 0] }] });
+    const data = await this.#gpu.read(part);
+    part.destroy();
+    return data;
+  }
+
+  async #compose(run, { hidden = helpersOf(run.art), progress = () => {}, fresh = false }) {
     const turn = ++run.turn, stale = () => turn !== run.turn || (fresh ? this.#loading !== run : this.#shown !== run);
     let [below, next] = run.pair;
     await this.#gpu.draw({ code: COPY, target: below, draws: [{ textures: [next], numbers: [1, 1], count: [3, 0] }] }); // clears it
@@ -141,7 +175,7 @@ export class PictureRenderer {
         entry.target?.destroy();
         entry.target = target;
       }
-      if (hidden.has(layer.name) || !layer.visible) continue;
+      if (hidden.has(layer.name)) continue;
       const stencil = layer.clip ? run.layers.get(layer.clip).target : entry.target;
       await this.#gpu.draw({ code: blendCode(layer.blend), target: next, draws: [{ textures: [below, entry.target, stencil], numbers: [layer.opacity, layer.clip ? 1 : 0] }] });
       if (stale()) return;
@@ -239,6 +273,7 @@ export class PictureRenderer {
   }
 }
 
+const helpersOf = ({ layers }) => new Set(layers.filter(({ visible }) => !visible).map(({ name }) => name));
 const fail = (message) => { throw new Error(message); };
 const frame = ({ art, scale }) => `var<private> size: vec2f = ${vector(art.size)}; var<private> pixel: f32 = ${float(1 / scale)};\n`;
 

@@ -1,8 +1,9 @@
-// The page: the list of the pieces, the lanes over one time axis, and the transport.
+// The page: the list of the pieces, the lanes over one time axis, the transport, and the tracks as layers in the panel of the studio.
 import { PITCH, drawRuler, drawSpectrum, drawWave, forget, palette, start, upload } from './draw.js';
 import { connect } from './annotations.js';
 import { Player } from './player.js';
 import { listen } from './events.js';
+import { inspector } from '/shared/inspector.js';
 
 const $ = (selector) => document.querySelector(selector);
 const SHAPE = { play: '<path d="M4 2.5v11l9-5.5z"/>', pause: '<path d="M4 3h3v10H4zM9 3h3v10H9z"/>' };
@@ -15,10 +16,10 @@ const player = new Player();
 const url = new URL(location);
 // An app can show this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
 const inStudio = url.searchParams.has('studio');
+const inApp = inStudio && parent !== window;
 document.documentElement.toggleAttribute('data-studio', inStudio);
 let pieces = [], name = '', piece = null, view = { from: 0, to: 1 }, colors = palette(), asked = 0;
-let muted = new Set(), solo = new Set();
-let studio = null; // the comments of the app around this page. With them a press on a lane marks a place, and only the ruler moves the playback
+let studio = null; // the comments of the app around this page. With the comment tool a press on a lane marks a place
 let preview = null; // { from, to, row }: the part that the user draws for a comment
 let blind = ''; // why there are no pictures; the sound plays without them
 
@@ -95,11 +96,8 @@ function show(report, mix, tracks, fresh) {
   const before = piece;
   before?.waves.forEach(forget);
   piece = { ...report, waves: [mix, ...tracks].map((sound) => upload(sound, sound === mix)) };
-  const known = new Set(report.tracks.map((t) => t.name));
-  if (fresh) { muted = new Set(); solo = new Set(); view = { from: 0, to: report.seconds }; player.loop = report.loop; }
+  if (fresh) { view = { from: 0, to: report.seconds }; player.loop = report.loop; }
   else {
-    muted = muted.intersection(known);
-    solo = solo.intersection(known);
     if (view.to === before.seconds && !view.from) view.to = report.seconds;
     view.to = Math.min(view.to, report.seconds);
     if (view.to - view.from < SHORTEST) view = { from: 0, to: report.seconds };
@@ -109,14 +107,66 @@ function show(report, mix, tracks, fresh) {
   $('#numbers').textContent = `${report.seconds.toFixed(2)} s${report.bpm ? ` · ${report.bpm} bpm` : ''} · ${report.lufs === null ? `${decibels(report.rms)} dB RMS` : `${decibels(report.lufs)} LUFS`} · peak ${decibels(report.truePeak)} dB`;
   $('#lanes').inert = false;
   $('#lanes').style.opacity = '';
+  loadLayers(fresh ? {} : { hidden: ui.hidden, solo: ui.soloed, selected: ui.selected });
   buildLanes();
   hear();
   showControls();
 }
 
+// Layers. They are the tracks of the script. The mix is the sum of them and no layer.
+
+const ui = inspector({
+  panel: $('#layers'), bar: $('footer'), audio: true,
+  onSelect: markTrack,
+  onVisibility: hear,
+  onSeek: seekTo,
+  onFit: () => piece && look(0, piece.seconds),
+  onFrame(id) {
+    const { from, to } = notesOf(piece.tracks.find((t) => t.name === id)) ?? { from: 0, to: piece.seconds };
+    look(from, to);
+  },
+  onZoom(factor) {
+    if (!piece) return;
+    const isSeen = player.time >= view.from && player.time <= view.to;
+    zoomAt(isSeen ? player.time : (view.from + view.to) / 2, factor);
+  },
+  onComment: inApp ? () => showControls() : undefined,
+});
+
+/** When the notes of the script play, or null for a track without notes: it plays once, and the script does not say how long. */
+function notesOf({ notes, scored }) {
+  const { seconds, loop } = piece;
+  const inPiece = (start) => (loop ? ((start % seconds) + seconds) % seconds : Math.max(0, start)); // as core/render.js places them
+  const played = notes.map((n) => ({ start: inPiece(n.start), seconds: n.seconds })).filter((n) => n.start < seconds);
+  if (!scored || !played.length) return null;
+  const starts = [...new Set(played.map((n) => n.start))].sort((a, b) => a - b);
+  return { from: starts[0], to: played.reduce((end, n) => Math.max(end, Math.min(seconds, n.start + n.seconds)), 0), starts };
+}
+
+function loadLayers(kept) {
+  const layers = piece.tracks.map((track) => {
+    const notes = notesOf(track);
+    return {
+      id: track.name, name: track.name, start: 0, end: piece.seconds,
+      tracks: notes ? [{ name: 'Notes', start: notes.from, end: notes.to, keys: notes.starts }] : [],
+    };
+  });
+  $('#layers').style.setProperty('--rows', 2 + layers.length); // the ruler, and the notes of one track
+  ui.load({ layers, duration: piece.seconds, ...kept });
+}
+
+function markTrack(id) {
+  for (const row of document.querySelectorAll('.lane.track')) {
+    const isChosen = row.dataset.track === id;
+    row.toggleAttribute('data-chosen', isChosen);
+    if (isChosen) row.scrollIntoView({ block: 'nearest' });
+  }
+  tell();
+}
+
 // Lanes
 
-const lane = (kind, label, ...buttons) => element('section', { className: `lane ${kind}` }, element('div', {}, element('span', { textContent: label, title: label }), ...buttons),
+const lane = (kind, label) => element('section', { className: `lane ${kind}` }, element('div', {}, element('span', { textContent: label, title: label })),
   element('div', { className: 'draw' }, element('canvas')));
 
 function buildLanes() {
@@ -128,26 +178,24 @@ function buildLanes() {
     spectrum.firstChild.append(mark);
   }
   const tracks = piece.tracks.map(({ name: track }) => {
-    const toggle = (set, letter, title) => element('button', { textContent: letter, title, onclick: () => { if (!set.delete(track)) set.add(track); hear(); } });
-    return lane('track', track, element('div', { className: 'button-plate' }, toggle(muted, 'M', `Mute ${track}`), toggle(solo, 'S', `Solo ${track}. Single tracks play without the master.`)));
+    const row = lane('track', track);
+    row.dataset.track = track;
+    return row;
   });
   $('#lanes').replaceChildren(element('div', { id: 'rows' }, lane('ruler', ''), spectrum, lane('mix', 'Mix'), ...tracks,
     element('div', { id: 'over' }, element('div', { id: 'part', hidden: true }), element('div', { id: 'head' }))));
+  markTrack(ui.selected);
   sizes.disconnect();
   sizes.observe($('#rows'));
 }
 
 function hear() {
-  const names = piece.tracks.map((t) => t.name), heard = new Set(names.filter((n) => (solo.size ? solo.has(n) : !muted.has(n))));
+  const names = piece.tracks.map((t) => t.name), heard = new Set(names.filter((n) => ui.visible(n)));
   player.hear(heard.size === names.length ? null : heard);
-  document.querySelectorAll('.track').forEach((row, i) => {
-    const [mute, alone] = row.querySelectorAll('button');
-    mute.setAttribute('aria-pressed', muted.has(names[i]));
-    alone.setAttribute('aria-pressed', solo.has(names[i]));
-    row.toggleAttribute('data-silent', !heard.has(names[i]));
-  });
-  tell();
+  document.querySelectorAll('.lane.track').forEach((row) => row.toggleAttribute('data-silent', !heard.has(row.dataset.track)));
+  showControls();
 }
+const silent = () => (player.heard ? piece.tracks.map((t) => t.name).filter((track) => !player.heard.has(track)) : []);
 
 function draw() {
   if (!piece) return;
@@ -175,12 +223,17 @@ const axis = () => $('#over').getBoundingClientRect();
 const timeAt = (x) => { const { left, width } = axis(); return clamp(view.from + ((x - left) / width) * (view.to - view.from), 0, piece.seconds); };
 const xOf = (time) => ((time - view.from) / (view.to - view.from)) * axis().width;
 
+/** The part that the user selected to hear. The app draws the part of an open comment itself. */
+const ownPart = () => (player.part?.comment ? null : player.part);
+
 function showPlace() {
-  const part = studio ? preview : player.part, over = $('#part');
+  const part = preview ?? ownPart(), over = $('#part');
   $('#head').style.transform = `translateX(${xOf(player.time)}px)`;
   over.hidden = !part;
   if (part) Object.assign(over.style, { transform: `translateX(${xOf(part.from)}px)`, width: `${xOf(part.to) - xOf(part.from)}px` });
-  if (preview) Object.assign(over.style, { top: `${preview.row.offsetTop}px`, height: `${preview.row.offsetHeight}px` });
+  over.toggleAttribute('data-comment', Boolean(preview));
+  Object.assign(over.style, preview ? { top: `${preview.row.offsetTop}px`, height: `${preview.row.offsetHeight}px` } : { top: '', height: '' });
+  ui.time(player.time);
   $('#clock').textContent = `${player.time.toFixed(2)} / ${piece.seconds.toFixed(2)} s`;
 }
 
@@ -190,6 +243,12 @@ function look(from, to) {
   studio?.turned();
   draw();
   showControls();
+}
+
+/** Shows `factor` times more detail. The moment `at` keeps its place on the screen. */
+function zoomAt(at, factor) {
+  const wide = view.to - view.from, next = clamp(wide / factor, SHORTEST, piece.seconds), from = at - ((at - view.from) * next) / wide;
+  look(from, from + next);
 }
 
 /** One press: `move(time)` for each step of a drag, `end(time, dragged)` after it. Without `cancel` a lost pointer ends the press as usual. */
@@ -215,21 +274,28 @@ function press(e, { move, end, cancel = end }) {
 }
 const between = (a, b) => ({ from: Math.min(a, b), to: Math.max(a, b) });
 
-function select(e) {
+function select(e, row) {
   const from = timeAt(e.clientX);
   press(e, {
     move(to) { if (Math.abs(to - from) > SHORTEST) { player.part = between(from, to); showPlace(); showControls(); } },
     end(_, dragged) {
+      if (row.dataset.track) ui.select(row.dataset.track);
       if (dragged) return player.set({ part: player.part });
       player.set({ part: null });
       player.seek(from);
     },
   });
 }
+function seekTo(time) {
+  const { part } = player;
+  if (part && (time < part.from || time > part.to)) player.set({ part: null }); // a place outside of the part would not play
+  player.seek(time);
+  showPlace();
+  showControls();
+}
 function seek(e) {
-  const go = (time) => { player.seek(time); showPlace(); };
-  go(timeAt(e.clientX));
-  press(e, { move: go, end() {} });
+  seekTo(timeAt(e.clientX));
+  press(e, { move: seekTo, end() {} });
 }
 // As in Agent Runner: a click comments on a moment, or opens the comment that is there, and a drag comments on a part.
 function mark(e, row) {
@@ -242,20 +308,18 @@ function mark(e, row) {
   });
 }
 $('#lanes').onpointerdown = (e) => {
-  const row = e.target.closest('.draw')?.parentElement;
+  const row = e.target.closest('.lane');
   if (!piece || e.button || !row) return;
-  if (!studio) select(e); else if (row.matches('.ruler')) seek(e); else mark(e, row);
+  if (!e.target.closest('.draw')) { if (row.dataset.track) ui.select(row.dataset.track); return; }
+  if (studio && row.matches('.ruler')) seek(e); else if (studio && ui.commenting) mark(e, row); else select(e, row);
 };
 $('#lanes').addEventListener('scroll', () => { studio?.turned(); studio?.drawn(); });
 $('#lanes').addEventListener('wheel', (e) => {
   if (!piece || !(e.ctrlKey || e.shiftKey || e.deltaX)) return; // a plain wheel scrolls the lanes
   e.preventDefault();
-  const wide = view.to - view.from;
-  if (e.ctrlKey) {
-    const at = timeAt(e.clientX), next = clamp(wide * 1.002 ** e.deltaY, SHORTEST, piece.seconds), from = at - ((at - view.from) * next) / wide;
-    look(from, from + next);
-  } else {
-    const by = ((e.deltaX || e.deltaY) / axis().width) * wide;
+  if (e.ctrlKey) zoomAt(timeAt(e.clientX), 1.002 ** -e.deltaY);
+  else {
+    const wide = view.to - view.from, by = ((e.deltaX || e.deltaY) / axis().width) * wide;
     look(view.from + by, view.to + by);
   }
 }, { passive: false });
@@ -268,9 +332,12 @@ function showControls() {
   disable($('#play'), !piece && 'Nothing to play yet', player.playing ? 'Pause (Space)' : 'Play (Space)');
   $('#play').setAttribute('aria-label', $('#play').title);
   $('#loop').setAttribute('aria-pressed', player.loop);
-  disable($('#all'), (!piece || view.to - view.from >= piece.seconds) && 'The whole sound is in view. Ctrl + wheel zooms in', 'Show the whole sound (0)');
-  const { part } = player;
-  $('#hint').textContent = studio ? 'Click or drag on a wave to mark it. M marks what plays now.' : part ? `Selected ${part.from.toFixed(2)}–${part.to.toFixed(2)} s. Esc clears` : 'Drag to select a part, Ctrl + wheel to zoom';
+  if (piece) ui.zoom((100 * piece.seconds) / (view.to - view.from));
+  const part = ownPart();
+  $('#hint').textContent = studio && ui.commenting ? 'Click or drag on a wave to mark it. M marks what plays now.'
+    : part ? `Selected ${part.from.toFixed(2)}–${part.to.toFixed(2)} s. Esc clears`
+    : player.heard ? 'Single tracks play without the master'
+    : 'Drag to select a part, Ctrl + wheel to zoom';
   tell();
 }
 function toggle() {
@@ -279,21 +346,26 @@ function toggle() {
   showControls();
 }
 const toggleLoop = () => { player.set({ loop: !player.loop }); showControls(); };
-const showAll = () => piece && look(0, piece.seconds);
 $('#play').onclick = toggle;
 $('#loop').onclick = toggleLoop;
-$('#all').onclick = showAll;
 
 const step = () => (piece.bpm ? piece.beat : piece.seconds / 50);
 const KEYS = {
-  Space: toggle, KeyL: toggleLoop, Digit0: showAll,
+  Space: toggle, KeyL: toggleLoop,
   Home: () => player.seek(0), End: () => player.seek(piece.seconds),
   ArrowLeft: () => player.seek(player.time - step()), ArrowRight: () => player.seek(player.time + step()),
-  Escape: () => { if (!studio) player.set({ part: null }); showControls(); },
   KeyM: () => { if (!studio) return; player.pause(); studio.draw(studio.placeIn($('.lane.mix'), player.time)); showControls(); },
 };
+// Before the panel, where Esc leaves solo and then the selected track: one press takes back one thing, the part first.
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || !piece || !KEYS[e.code]) return;
+  if (e.key !== 'Escape' || preview || !ownPart()) return;
+  e.stopImmediatePropagation();
+  player.set({ part: null });
+  showPlace();
+  showControls();
+}, true);
+addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !piece || !KEYS[e.code]) return;
   e.preventDefault(); // also on a button that has the focus: Space always plays, Enter presses
   KEYS[e.code]();
   showPlace();
@@ -313,7 +385,7 @@ function tell() {
   clearTimeout(telling);
   telling = setTimeout(() => fetch('/state', { method: 'POST', body: JSON.stringify({
     piece: name, path: pieces.find((p) => nameOf(p) === name), time: player.time, playing: player.playing, loop: player.loop,
-    selected: player.part, view, muted: [...muted], solo: [...solo], error: $('#error').hidden ? null : $('#error pre').textContent, card: window.card,
+    selected: player.part, view, track: ui.selected, muted: silent(), solo: ui.soloed, error: $('#error').hidden ? null : $('#error pre').textContent, card: window.card,
   }) }).catch(() => {}), 150); // the server is away: the next change tells it
 }
 setInterval(() => player.playing && tell(), 1000);
@@ -336,11 +408,10 @@ addEventListener('hashchange', () => open(decodeURIComponent(location.hash.slice
 window.look = look;
 
 window.card = await start().catch((error) => { blind = error.message; return null; }); // the graphics card that draws
-if (inStudio && parent !== window) {
+if (inApp) {
   let opened = null; // the key of the open comment
   studio = await connect({
-    lanes: $('#lanes'), piece: () => piece, view: () => view, timeAt, look,
-    silent: () => (player.heard ? piece.tracks.map((t) => t.name).filter((track) => !player.heard.has(track)) : []),
+    lanes: $('#lanes'), piece: () => piece, view: () => view, timeAt, look, silent,
     paint(other = null) {
       const mine = view;
       view = other ?? mine;
@@ -351,7 +422,8 @@ if (inStudio && parent !== window) {
     open(place) {
       if (place && place.key !== opened) player.pause();
       opened = place?.key ?? null;
-      const part = place?.to === undefined ? null : { from: place.from, to: place.to };
+      if (!place && ownPart()) return; // no comment is open, and the part is of the user
+      const part = place?.to === undefined ? null : { from: place.from, to: place.to, comment: true };
       if (player.playing) player.set({ part }); else player.part = part;
       showControls();
     },

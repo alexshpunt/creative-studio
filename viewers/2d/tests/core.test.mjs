@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createBrush, STROKE_NUMBERS } from '../core/brush.js';
 import { BLENDS } from '../core/blend.js';
 import { mix, mixPigment, rgb, shift } from '../core/color.js';
+import { boundsOf, layerAt, strengthAt } from '../core/pick.js';
 import { heightAt, subdivide } from '../core/path.js';
 import { describe } from '../core/picture.js';
 import { random, scatter } from '../core/random.js';
@@ -55,6 +56,23 @@ test('strokes reach the graphics card with their points, places and colours', ()
   assert.equal(count, segments.length / 2);
   assert.deepEqual([...whole.slice(13, 15)], [0, 4]);
   assert.deepEqual([strokes[STROKE_NUMBERS + 2], strokes[STROKE_NUMBERS + 8], strokes[STROKE_NUMBERS + 9], whole[STROKE_NUMBERS + 13]], [1, 10, 6, 5]);
+});
+
+test('a point finds the layer that the user sees there', () => {
+  const layer = (name, strength, uses = []) => ({ layer: { name, uses }, strength });
+  assert.equal(layerAt([layer('finish', 255, ['below']), layer('haze', 60), layer('hut', 255), layer('sky', 255)]).name, 'hut');
+  assert.equal(layerAt([layer('mist', 40), layer('haze', 60), layer('hut', 0)]).name, 'haze', 'without a clear layer the strongest one');
+  assert.equal(layerAt([layer('finish', 255, ['below']), layer('hut', 0)]).name, 'finish');
+  assert.equal(layerAt([layer('hut', 0)]), null);
+});
+
+test('a layer has no part where its colour changes nothing', () => {
+  const black = [0, 0, 0, 255], white = [255, 255, 255, 255], clear = [0, 0, 0, 0];
+  assert.deepEqual(['normal', 'screen', 'multiply'].map((blend) => strengthAt(blend, black)), [255, 0, 255]);
+  assert.deepEqual(['normal', 'screen', 'multiply'].map((blend) => strengthAt(blend, white)), [255, 255, 0]);
+  assert.deepEqual(boundsOf('normal', [clear, clear, clear, clear, white, white].flat(), 3, 2), [1, 1, 2, 1]);
+  assert.deepEqual(boundsOf('screen', [black, black, white, black].flat(), 2, 2), [0, 1, 1, 1]);
+  assert.equal(boundsOf('normal', clear, 1, 1), null);
 });
 
 test('a mistake in a layer is named when the script runs', () => {

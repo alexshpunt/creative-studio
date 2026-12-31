@@ -8,7 +8,7 @@ import { engine, homeOf, project } from './tools/project.mjs';
 const port = Number(process.env.PORT ?? 41792);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const pages = { '/': '/src/index.html', '/shot': '/src/shot.html' };
-const open = { '/core/': engine, '/kit/': engine, '/src/': engine, '/node_modules/three/': homeOf('three'), '/scenes/': project };
+const open = { '/shared/': join(engine, '../..'), '/core/': engine, '/kit/': engine, '/src/': engine, '/node_modules/three/': homeOf('three'), '/scenes/': project };
 const EDITOR_WRITES_FOR = 80; // ms: an editor writes a file in several steps
 const clients = new Set(), shots = new Map();
 let state = '{}';

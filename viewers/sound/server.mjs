@@ -64,7 +64,7 @@ async function bodyOf(request) {
 }
 
 // The parts of the file that the browser asks for would only matter for long sounds: the viewer loads each file whole.
-const FILES = ['/src/'];
+const FILES = { '/src/': engine, '/shared/': join(engine, '../..') };
 async function answer(request, path) {
   if (path === '/pieces') return ['.json', JSON.stringify(await listPieces())];
   if (path === '/state') return ['.json', state];
@@ -80,8 +80,9 @@ async function answer(request, path) {
     return [extname(inside), await readFile(inside)];
   }
   const page = path === '/' ? '/src/index.html' : path;
-  if (!FILES.some((folder) => page.startsWith(folder))) throw Object.assign(new Error('Not found'), { code: 'ENOENT' });
-  return [extname(page), await readFile(join(engine, page))];
+  const home = FILES[Object.keys(FILES).find((folder) => page.startsWith(folder))];
+  if (!home) throw Object.assign(new Error('Not found'), { code: 'ENOENT' });
+  return [extname(page), await readFile(join(home, page))];
 }
 
 const LOCAL = ['localhost', '127.0.0.1'];

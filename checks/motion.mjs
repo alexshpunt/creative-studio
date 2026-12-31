@@ -66,12 +66,21 @@ try {
       if (process.env.SHOTS) await page.screenshot({path:join(process.env.SHOTS, `flight-${width}.png`)});
     }
     const file = join(project, 'animations/flight.js'), script = await readFile(file, 'utf8');
+    await page.locator('.cs-row[data-id="clouds"] .cs-toggle').click();
+    await page.locator('.cs-row[data-id="near"] .cs-eye').click();
+    await page.locator('.cs-row[data-id="far"] .cs-label').click();
+    const ids = () => page.locator('.cs-row[data-id]').evaluateAll(rows => rows.map(row => row.dataset.id));
+    const before = await ids(), pose = await page.locator('#plane').getAttribute('transform');
     await writeFile(file, 'export default ;');
     await page.locator('#error').waitFor();
     await writeFile(file, script.replace('#ff9662', '#ffee00'));
     await page.locator('#sun[fill="#ffee00"]').waitFor();
     assert.equal(await page.locator('#error').isVisible(), false);
     assert.equal(await slider.inputValue(), '0.5');
+    assert.deepEqual(await ids(), before);
+    assert.equal(await page.locator('#plane').getAttribute('transform'), pose);
+    assert.equal(await page.locator('#near').isVisible(), false);
+    assert.equal(await page.locator('.cs-chosen').getAttribute('data-id'), 'far');
   }
   console.log('PASS', await page.title());
 } finally {

@@ -31,7 +31,7 @@ async function renderPiece(name) {
   const tracks = await Promise.all(Object.entries(played.tracks).map(async ([track, { sound, notes }], i) => {
     const file = `tracks/${i}.wav`;
     await save(join(folder, file), wav(sound));
-    return { name: track, file, notes, peak: toDb(peakOf(sound)), rms: toDb(rmsOf(sound)), centre: balance(sound).centre };
+    return { name: track, file, notes, scored: Boolean(piece.tracks[track].notes), peak: toDb(peakOf(sound)), rms: toDb(rmsOf(sound)), centre: balance(sound).centre };
   }));
   const { seconds, loop, beat } = played, loud = await loudness(join(folder, 'mix.wav'));
   const report = {

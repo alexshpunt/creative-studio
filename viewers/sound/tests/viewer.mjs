@@ -42,7 +42,7 @@ await withViewer({ width: 1400, height: 900 }, async (page, address) => {
     const inside = await time();
     check('a selected part loops', inside >= 0.2 && inside <= 0.4, `${inside} ${await text('#hint')}`);
 
-    await page.getByTitle('Mute beep').click();
+    await page.locator('.cs-row[data-id="beep"] .cs-eye').click();
     check('mute', await page.locator('.track[data-silent]').count() === 1);
     await page.waitForTimeout(300);
     check('state', states.at(-1).muted[0] === 'beep' && states.at(-1).selected.from > 0.19 && states.at(-1).path === 'effects/ui-test.js', JSON.stringify(states.at(-1)));
@@ -66,9 +66,18 @@ await withViewer({ width: 1400, height: 900 }, async (page, address) => {
     await page.waitForTimeout(400);
     check('recovers, keeps the view, the part and the mute', states.at(-1).muted[0] === 'beep' && states.at(-1).selected && states.at(-1).view.from === view.from && states.at(-1).playing);
 
+    await page.locator('.cs-row[data-id="beep"] .cs-eye').click();
+    await page.locator('.cs-row[data-id="low"] .cs-solo').click();
+    await writeFile(file, beep(660));
+    await page.waitForResponse((answer) => answer.url().endsWith('/tracks/1.wav'));
+    await page.waitForTimeout(400);
+    check('a change keeps the solo and the selected track', states.at(-1).solo === 'low' && states.at(-1).track === 'low' && await page.locator('.track[data-silent]').getAttribute('data-track') === 'beep');
+
     await page.keyboard.press('Escape');
     await page.keyboard.press('Digit0');
-    check('Esc and 0', (await text('#hint')).startsWith('Drag') && await page.getAttribute('#all', 'aria-disabled') === 'true');
+    await page.waitForTimeout(300);
+    const whole = states.at(-1);
+    check('Esc clears the part and keeps the solo, 0 shows all', !whole.selected && whole.solo === 'low' && whole.view.from === 0 && whole.view.to === 1, JSON.stringify(whole));
     await page.keyboard.press('Space');
 
     await page.locator('nav button', { hasText: 'steps' }).click();

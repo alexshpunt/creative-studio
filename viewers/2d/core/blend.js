@@ -8,6 +8,8 @@ const MIX = {
   color: 'withLight(s, light(b))', luminosity: 'withLight(b, light(s))', // one gives hue and vividness, the other only light and dark
 };
 export const BLENDS = [...Object.keys(MIX), 'pigment'];
+/** The grey that changes nothing with a blend mode. The other modes always show their colour. */
+export const NEUTRAL = { multiply: 1, darken: 1, burn: 1, screen: 0, add: 0, subtract: 0, lighten: 0, difference: 0, dodge: 0, overlay: 0.5, hard: 0.5, soft: 0.5 };
 
 /** The shader that lays a layer on the picture. */
 export const blendCode = (blend) => /* wgsl */ `${COLOR}

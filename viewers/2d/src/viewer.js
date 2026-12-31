@@ -1,35 +1,49 @@
 // The viewer of the user: the picture, its scenes and layers, and a pin to point at a place. What it shows goes to /state for the agent.
+// The tree of the layers and the toolbar are the inspector, which all viewers share.
+import { inspector } from '/shared/inspector.js';
 import { PictureRenderer } from '../core/render.js';
 import { loadScene, scenesOnDisk } from '../core/scene.js';
 import { connect } from './annotations.js';
 import { listen } from './events.js';
 
-const [stage, pin, scenes, layers, zoomButton, busy, problem] = ['stage', 'pin', 'scenes', 'layers', 'zoom', 'busy', 'error'].map((id) => document.getElementById(id));
-const EYE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8C3 5.2 5.3 3.8 8 3.8S13 5.2 14.5 8C13 10.8 10.7 12.2 8 12.2S3 10.8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>';
+const [room, stage, box, pin, scenes, panel, missing, bar, sizeButton, busy, problem] = ['room', 'stage', 'box', 'pin', 'scenes', 'panel', 'missing', 'bar', 'size', 'busy', 'error'].map((id) => document.getElementById(id));
 const ROOM = 16, DETAIL = 1.5; // px around the picture; pixels per unit, so that a closer look still shows something new
 const CLICK = 4;               // px: a press that moves less is a click
+const ZOOMS = [0.1, 16], FRAME = 0.8; // the smallest and the largest zoom; the part of the room that a framed layer fills
+const STEP = 32;               // px that an arrow key moves the picture
 
 // An app can show this page as /?studio#NAME. It has its own list of files, and it alone changes the open one.
-const inStudio = new URLSearchParams(location.search).has('studio');
+const inStudio = new URLSearchParams(location.search).has('studio'), hasComments = inStudio && parent !== window;
 document.documentElement.toggleAttribute('data-studio', inStudio);
 
 let name = decodeURIComponent(location.hash.slice(1)), wanted = name, art = null, version = Date.now(), loading = 0;
 const kept = JSON.parse(sessionStorage.getItem('view') ?? '{}'), saved = kept.name === name ? kept : {}; // survives the reload after a change of core/ or kit/
-let renderer = null, hidden = new Set(), only = null, point = saved.point ?? null, view = saved.view ?? null; // view: { corner, zoom } in units and CSS px; null fits the picture
+let renderer = null, area = null, point = saved.point ?? null, view = saved.view ?? null; // view: { corner, zoom } in units and CSS px; null fits the picture. area: what the selected layer paints, [x, y, width, height]
+
+const ui = inspector({
+  panel, bar,
+  onSelect: mark,
+  onVisibility: async () => { await compose(); mark(); },
+  onFit: () => { view = null; draw(); },
+  onFrame: frame,
+  onZoom: (factor) => zoomAt(factor, room.clientWidth / 2, room.clientHeight / 2),
+  onComment: hasComments ? (enabled) => stage.toggleAttribute('data-commenting', enabled) : undefined,
+});
 
 // The view
 
 function fitted() {
-  const { innerWidth: w, innerHeight: h } = window, [width, height] = art.size, side = w > 900 ? scenes.offsetWidth + 2 * ROOM : ROOM;
-  const zoom = Math.min((w - 2 * side) / width, (h - 2 * ROOM) / height);
-  return { zoom, corner: [(width - w / zoom) / 2, (height - h / zoom) / 2] };
+  const { clientWidth: w, clientHeight: h } = room, [width, height] = art.size;
+  const left = w > 640 && scenes.offsetWidth ? scenes.offsetWidth + 2 * ROOM : ROOM; // the list of the scenes lies over the picture
+  const zoom = Math.max(0.01, Math.min((w - left - ROOM) / width, (h - 2 * ROOM) / height));
+  return { zoom, corner: [(width - (w + left - ROOM) / zoom) / 2, (height - h / zoom) / 2] };
 }
 const current = () => view ?? fitted();
 const toPicture = (x, y) => { const { corner, zoom } = current(); return [corner[0] + x / zoom, corner[1] + y / zoom]; };
 
 function paint(shot) {
   const { corner, zoom } = current(), density = devicePixelRatio;
-  return renderer.show(shot ?? { width: Math.round(innerWidth * density), height: Math.round(innerHeight * density), corner, zoom: zoom * density, only });
+  return renderer.show(shot ?? { width: Math.max(1, Math.round(room.clientWidth * density)), height: Math.max(1, Math.round(room.clientHeight * density)), corner, zoom: zoom * density, only: ui.soloed });
 }
 let queued = 0;
 function draw() {
@@ -38,7 +52,13 @@ function draw() {
     if (!art) return;
     const { corner, zoom } = current();
     paint();
-    zoomButton.textContent = `${art.size.join(' × ')}  ·  ${Math.round(zoom * 100)} %`;
+    sizeButton.textContent = art.size.join(' × ');
+    ui.zoom(Math.round(zoom * 100));
+    box.hidden = !area;
+    if (area) { // on whole pixels, so that its thin lines stay sharp
+      const [x, y, width, height] = area, [left, right] = [x, x + width].map((at) => Math.round((at - corner[0]) * zoom)), [top, bottom] = [y, y + height].map((at) => Math.round((at - corner[1]) * zoom));
+      Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+    }
     pin.hidden = !point;
     if (point) {
       pin.style.left = `${(point[0] - corner[0]) * zoom}px`;
@@ -57,8 +77,8 @@ function report() {
   reporting = setTimeout(() => {
     const state = { scene: name, gpu: renderer?.gpuName, error: problem.hidden ? null : problem.textContent };
     if (art) { // there is none when the first scene is broken
-      const [left, top] = toPicture(0, 0).map(Math.round), [right, bottom] = toPicture(innerWidth, innerHeight).map(Math.round);
-      Object.assign(state, { size: art.size, pin: point?.map(Math.round) ?? null, zoom: Number(current().zoom.toFixed(3)), view: { left, top, right, bottom }, hidden: [...hidden], only });
+      const [left, top] = toPicture(0, 0).map(Math.round), [right, bottom] = toPicture(room.clientWidth, room.clientHeight).map(Math.round);
+      Object.assign(state, { size: art.size, pin: point?.map(Math.round) ?? null, zoom: Number(current().zoom.toFixed(3)), view: { left, top, right, bottom }, hidden: leftOut(), only: ui.soloed, selected: ui.selected });
     }
     fetch('/state', { method: 'POST', body: JSON.stringify(state) });
   }, 200);
@@ -83,10 +103,11 @@ async function open(next) {
     const painted = await renderer.load(scene, { scale: DETAIL, progress });
     if (ticket !== loading) return;
     if (changed && art) { view = null; point = null; }
-    if (changed) { hidden = new Set(); only = null; }
+    const before = changed ? null : art;
     [name, art] = [next, painted];
-    if (only && !art.layers.some((layer) => layer.name === only)) only = null;
-    if (hidden.size) await renderer.compose({ hidden, progress });
+    showLayers(before);
+    await compose();
+    if (ticket !== loading) return;
     location.replace(`#${name}`);
     document.title = `${name} · llm-2d`;
     complain(null);
@@ -96,8 +117,49 @@ async function open(next) {
   if (ticket !== loading) return;
   busy.hidden = true;
   list();
+  if (!art) return;
+  mark();
+  studio?.ready();
+}
+
+// The layers in the inspector
+
+const helpers = () => art.layers.filter(({ visible }) => !visible).map((layer) => layer.name);
+/** What the user has hidden. A helper is off by itself. */
+const leftOut = () => ui.hidden.filter((id) => art.layers.some((layer) => layer.name === id && layer.visible));
+
+/** Fills the tree. After a change of the file (`before` is the picture until then) the layers keep their eyes, the solo and the selection. */
+function showLayers(before) {
+  const old = new Map(before?.layers.map((layer) => [layer.name, layer])), eyes = new Set(ui.hidden), kept = (id) => (before && art.layers.some((layer) => layer.name === id) ? id : null);
+  const isOff = ({ name: id, visible }) => (old.get(id)?.visible === visible ? eyes.has(id) : !visible);
+  ui.load({
+    layers: art.layers.toReversed().map(({ name: id, visible }) => ({ id, name: visible ? id : `${id} (helper)` })), // the front one is on top, as in any paint program
+    hidden: art.layers.filter(isOff).map((layer) => layer.name), base: helpers(), selected: kept(ui.selected), solo: kept(ui.soloed),
+  });
+  composed = keyOf(helpers()); // the renderer has just painted it so
+}
+
+const keyOf = (names) => [...names].sort().join(' ');
+let composed = '';
+/** Paints the picture without the layers whose eye is off. A solo shows the layer itself and leaves the picture as it is. */
+async function compose() {
+  if (keyOf(ui.hidden) === composed) return;
+  composed = keyOf(ui.hidden);
+  await renderer.compose({ hidden: new Set(ui.hidden), progress }).catch(complain);
+  busy.hidden = true;
+}
+
+let marking = 0;
+/** Puts the frame around the selected layer. */
+async function mark() {
+  const ticket = ++marking, id = ui.selected, isShown = id !== null && ui.visible(id);
+  if (!isShown) area = null;
   draw();
-  if (art) studio?.ready();
+  if (!isShown) return;
+  const found = await renderer.bounds(id).catch(complain);
+  if (ticket !== marking) return;
+  area = found ?? null;
+  draw();
 }
 
 async function list() {
@@ -107,41 +169,15 @@ async function list() {
     if (each === name) button.setAttribute('aria-current', 'page');
     return button;
   }));
-  const focused = document.activeElement?.dataset.key;
-  const planned = (art?.missing ?? []).map((each) => Object.assign(document.createElement('div'), { className: 'item layer planned', textContent: each, title: 'Not painted yet' }));
-  layers.replaceChildren(...planned.toReversed(), ...(art?.layers ?? []).toReversed().map(row)); // the front one is on top, as in any paint program
-  if (focused) layers.querySelector(`[data-key="${focused}"]`)?.focus();
+  missing.hidden = !art?.missing.length;
+  missing.textContent = `Not painted yet: ${art?.missing.join(', ')}`;
   return names;
-}
-
-function row(layer) {
-  const el = document.createElement('div'), off = hidden.has(layer.name) || !layer.visible;
-  const eye = Object.assign(document.createElement('button'), { className: 'eye', innerHTML: EYE, disabled: !layer.visible });
-  const label = Object.assign(document.createElement('button'), { className: 'name', textContent: layer.name });
-  el.className = 'item layer';
-  el.toggleAttribute('data-off', off);
-  eye.dataset.key = `eye ${layer.name}`;
-  label.dataset.key = layer.name;
-  eye.title = layer.visible ? `${off ? 'Show' : 'Hide'} ${layer.name}` : 'A helper: other layers read it';
-  eye.setAttribute('aria-label', eye.title);
-  label.title = only === layer.name ? 'Show the whole picture (Esc)' : `Show ${layer.name} alone`;
-  label.setAttribute('aria-pressed', only === layer.name);
-  label.onclick = () => { only = only === layer.name ? null : layer.name; list(); draw(); };
-  eye.onclick = async () => {
-    if (hidden.has(layer.name)) hidden.delete(layer.name); else hidden.add(layer.name);
-    list();
-    await renderer.compose({ hidden, progress }).catch(complain);
-    busy.hidden = true;
-    draw();
-  };
-  el.append(eye, label);
-  return el;
 }
 
 // Pointer and keys
 
 let press = null;
-stage.onpointerdown = (e) => { stage.setPointerCapture(e.pointerId); press = { x: e.clientX, y: e.clientY, ...current(), moved: false }; };
+stage.onpointerdown = (e) => { if (!art) return; stage.setPointerCapture(e.pointerId); press = { x: e.clientX, y: e.clientY, ...current(), moved: false }; };
 stage.onpointermove = (e) => {
   if (!press) return;
   const dx = e.clientX - press.x, dy = e.clientY - press.y;
@@ -151,48 +187,76 @@ stage.onpointermove = (e) => {
   draw();
 };
 stage.onpointerup = (e) => {
-  if (press && !press.moved && art && studio) studio.click(e.clientX, e.clientY);
-  else if (press && !press.moved && art) {
-    const [x, y] = toPicture(e.clientX, e.clientY), inside = x >= 0 && y >= 0 && x <= art.size[0] && y <= art.size[1];
-    point = inside ? [x, y] : null;
-    draw();
+  if (press && !press.moved && art) {
+    if (ui.commenting) studio?.click(e.clientX, e.clientY);
+    else pointAt(toPicture(e.clientX, e.clientY));
   }
   press = null;
 };
+/** Selects the layer at a place. Without the comments of a studio, the pin tells the agent the place too. */
+async function pointAt([x, y]) {
+  const picture = art, inside = x >= 0 && y >= 0 && x <= art.size[0] && y <= art.size[1];
+  if (!studio) point = inside ? [x, y] : null;
+  draw();
+  const found = await renderer.pick([x, y], ui.visible).catch(complain);
+  if (picture === art) ui.select(found ?? null);
+}
 stage.onpointercancel = () => { press = null; };
 stage.addEventListener('wheel', (e) => {
   e.preventDefault();
+  zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+}, { passive: false });
+
+const within = (zoom) => Math.min(ZOOMS[1], Math.max(ZOOMS[0], zoom));
+/** The point of the picture at x, y of the room stays there. */
+function zoomAt(factor, x, y) {
   if (!art) return;
   studio?.turned();
-  const at = toPicture(e.clientX, e.clientY), zoom = Math.min(16, Math.max(0.1, current().zoom * Math.exp(-e.deltaY * 0.0015)));
-  view = { zoom, corner: [at[0] - e.clientX / zoom, at[1] - e.clientY / zoom] };
+  const at = toPicture(x, y), zoom = within(current().zoom * factor);
+  view = { zoom, corner: [at[0] - x / zoom, at[1] - y / zoom] };
   draw();
-}, { passive: false });
+}
+/** Moves a layer into the middle, as large as it fits. */
+async function frame(id) {
+  const picture = art, found = await renderer.bounds(id).catch(complain);
+  if (!found || picture !== art) return;
+  studio?.turned();
+  const [x, y, width, height] = found, { clientWidth: w, clientHeight: h } = room, zoom = within(FRAME * Math.min(w / width, h / height));
+  view = { zoom, corner: [x + (width - w / zoom) / 2, y + (height - h / zoom) / 2] };
+  draw();
+}
 
 function flipZoom() {
   if (!art) return;
-  const middle = toPicture(innerWidth / 2, innerHeight / 2);
-  view = view ? null : { zoom: 1, corner: [middle[0] - innerWidth / 2, middle[1] - innerHeight / 2] };
+  const middle = toPicture(room.clientWidth / 2, room.clientHeight / 2);
+  view = view ? null : { zoom: 1, corner: [middle[0] - room.clientWidth / 2, middle[1] - room.clientHeight / 2] };
   draw();
 }
-zoomButton.onclick = flipZoom;
+sizeButton.onclick = flipZoom;
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// The inspector has all other keys. This one listens before it: the first Escape leaves the solo, and only the next one takes the pin away.
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === '0') flipZoom();
-  if (e.key === 'Escape') { if (only) { only = null; list(); } else point = null; draw(); }
-});
-addEventListener('resize', draw);
+  if (e.ctrlKey || e.metaKey || e.altKey || !art) return;
+  if (e.key === 'Escape' && !ui.soloed) { point = null; draw(); }
+  const way = e.shiftKey && !panel.contains(e.target) && ARROWS[e.key];
+  if (!way) return;
+  e.preventDefault();
+  studio?.turned();
+  const { zoom, corner } = current();
+  view = { zoom, corner: corner.map((side, i) => side + (way[i] * STEP) / zoom) };
+  draw();
+}, true);
+new ResizeObserver(draw).observe(room);
 addEventListener('hashchange', () => { const next = decodeURIComponent(location.hash.slice(1)); if (next !== wanted) open(next); });
 
 // Comments of the studio. A click makes one there, so the pin of this page is only for the viewer alone.
 function goTo(place) {
   view = place.view;
-  only = art.layers.some((layer) => layer.name === place.only) ? place.only : null;
-  list();
+  ui.solo(art.layers.some((layer) => layer.name === place.only) ? place.only : null);
   draw();
 }
-const studio = inStudio && parent !== window ? await connect({ stage, picture: () => art, current, goTo, shown: () => ({ view, hidden: [...hidden], only }), paint }).catch(complain) : null;
-if (studio) { point = null; stage.title = 'Drag to move, wheel to zoom, click to comment'; }
+const studio = hasComments ? await connect({ stage, picture: () => art, current, goTo, shown: () => ({ view, hidden: leftOut(), only: ui.soloed }), paint }).catch(complain) : null;
+if (studio) point = null;
 
 // Changes on the disk. A scene opens itself; everything that scenes share needs a new page.
 listen().onmessage = async ({ data }) => {

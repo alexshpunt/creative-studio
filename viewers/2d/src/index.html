@@ -7,18 +7,25 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/src/viewer.css">
 <script src="/src/look.js"></script>
+<link rel="stylesheet" href="/shared/inspector.css">
 <script type="importmap">
 { "imports": { "llm-2d": "/core/index.js", "llm-2d/kit": "/kit/index.js", "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
 </script>
 </head>
 <body>
-<canvas id="stage" title="Drag to move, wheel to zoom, click to point at a place"></canvas>
-<div id="pin" hidden><output class="tooltip"></output></div>
-<nav id="scenes" class="floating" aria-label="Scenes"></nav>
-<section id="layers" class="floating" aria-label="Layers"></section>
-<button id="zoom" class="floating" title="Switch between the whole picture and 100 % (0)"></button>
-<p id="busy" class="floating" role="status" hidden></p>
-<p id="error" class="failure" role="alert" hidden></p>
+<main id="room">
+  <canvas id="stage" tabindex="0" aria-label="The picture. Click to select a layer. Drag or press Shift and an arrow to move, wheel to zoom." title="Click to select a layer, drag to move, wheel to zoom"></canvas>
+  <div id="box" hidden></div>
+  <div id="pin" hidden><output class="tooltip"></output></div>
+  <nav id="scenes" class="floating" aria-label="Scenes"></nav>
+  <p id="busy" class="floating" role="status" hidden></p>
+  <p id="error" class="failure" role="alert" hidden></p>
+</main>
+<aside aria-label="Layers">
+  <div id="panel"></div>
+  <p id="missing" hidden></p>
+</aside>
+<footer id="bar"><button id="size" title="Switch between the whole picture and 100 %"></button></footer>
 <script type="module" src="/src/viewer.js"></script>
 </body>
 </html>
