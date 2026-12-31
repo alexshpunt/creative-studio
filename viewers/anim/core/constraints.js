@@ -132,7 +132,7 @@ export function drawConstraints(world) {
   const update = (t) => {
     for (const { c, bone, rig, meshes } of marks) {
       // A clip does not know the moment of a contact, but it is seen: the part is at the floor.
-      const on = t >= c.from && t <= (c.to ?? Infinity) && (c.when !== 'touch' || low(rig, bone) < 0.03), a = on && rig.bones[bone].localToWorld(V(c.at));
+      const on = rig.root.visible && t >= c.from && t <= (c.to ?? Infinity) && (c.when !== 'touch' || low(rig, bone) < 0.03), a = on && rig.bones[bone].localToWorld(V(c.at));
       for (const mesh of meshes) {
         mesh.visible = on;
         if (!on) continue;

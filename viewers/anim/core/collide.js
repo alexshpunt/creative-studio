@@ -40,9 +40,10 @@ const turned = (now, old) => now.axes.reduce((s, axis, i) => s + now.half[i] * a
 const lowest = (box) => box.center.y - box.half.reduce((s, h, i) => s + h * Math.abs(box.axes[i].y), 0);
 
 export class Collider {
-  /** `stage(t)` poses all actors by script, `props()` gives the boxes of the props, `weight(actor, t)` how solid an actor is. */
-  constructor({ actors, duration, loop, stage, props, weight, touches }) {
-    Object.assign(this, { actors, duration, loop, stage, props, weight, touches });
+  /** `stage(t)` poses all actors by script, `props()` gives the boxes of the props, `weight(actor, t)` how solid an actor is.
+   *  `here(item, t)` says if an actor or a prop is on the stage. */
+  constructor({ actors, duration, loop, stage, props, weight, touches, here }) {
+    Object.assign(this, { actors, duration, loop, stage, props, weight, touches, here });
     const names = actors[0].rig.parts.map((p) => p.name);
     this.own = names.flatMap((p, i) => names.map((q, k) => [i, k]).filter(([, k]) => k > i && !neighbours(p, names[k])));
   }
@@ -67,8 +68,9 @@ export class Collider {
 
   // Remembers the pose of the script, from which every correction starts.
   #start(t) {
-    this.obstacles = this.props().map(([name, box], i) => ({ name, box, i, prop: true }));
-    this.solid = this.actors.map((actor) => this.weight(actor, t));
+    this.obstacles = this.props().map(([name, box, item], i) => ({ name, box, i, prop: true, gone: !this.here(item, t) }));
+    this.gone = this.actors.map(({ item }) => !this.here(item, t));
+    this.solid = this.actors.map((actor, a) => (this.gone[a] ? 0 : this.weight(actor, t)));
     this.script = this.actors.map(({ rig }) => ({
       at: rig.root.position.clone(),
       turns: LIMBS.map((limb) => { const end = rig.bones[limb]; return [end.parent.parent, end.parent, end].map((bone) => [bone, bone.quaternion.clone()]); }),
@@ -104,9 +106,9 @@ export class Collider {
       const reach = p.box.radius + q.box.radius, d = p.box.center.distanceToSquared(q.box.center);
       return d < reach * reach || d < (reach + way(p, q)) ** 2;
     };
-    for (const p of parts) for (const q of this.obstacles) if (near(p, q)) visit(p, q, SLOP);
+    for (const p of parts) for (const q of this.obstacles) if (!q.gone && near(p, q)) visit(p, q, SLOP);
     this.parts.forEach((others, b) => {
-      if (b === a || parts[0].box.center.distanceTo(others[0].box.center) > 3) return;
+      if (b === a || this.gone[b] || parts[0].box.center.distanceTo(others[0].box.center) > 3) return;
       for (const p of parts) for (const q of others) if (near(p, q)) visit(p, { ...q, name: `${this.actors[b].name}.${q.name}`, actor: b }, SKIN);
     });
     for (const [i, k] of this.own) {
@@ -120,6 +122,7 @@ export class Collider {
 
   #hits(a) {
     const hits = [];
+    if (this.gone[a]) return hits;
     for (const { name, box } of this.parts[a]) {
       const low = lowest(box);
       if (low < -SLOP) hits.push({ part: name, box, with: 'floor', depth: -low, normal: V(0, 1, 0), slop: 0 });

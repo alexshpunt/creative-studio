@@ -53,6 +53,8 @@ addEventListener('keydown', (event) => {
   if (!clip || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === ' ') {
     if (!event.repeat) play(!playing);
+  } else if (event.key === 'Home' || event.key === 'End') {
+    go(event.key === 'Home' ? 0 : clip.duration);
   } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     go(frameTime(time, event.key === 'ArrowLeft' ? -1 : 1));
   } else if (event.code === 'BracketLeft' || event.code === 'BracketRight') {

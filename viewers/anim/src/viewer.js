@@ -4,13 +4,16 @@ import { connect } from './annotations.js';
 import { CAMERAS, LENSES, START, cameras, keepOut, obstacles } from './cameras.js';
 import { build } from './environment.js';
 import { Fisheye } from './fisheye.js';
+import { optics } from './lens.js';
 import { PLAIN, stage } from './stage.js';
 import { drawConstraints } from '../core/constraints.js';
 import { drawForces } from '../core/forces.js';
 import { project } from './project.js';
 import { drawTrails } from '../core/trails.js';
+import { propId } from '../core/layers.js';
 import { LAYERS, World } from '../core/world.js';
 import { listen } from '/shared/events.js';
+import { inspector } from '/shared/inspector.js';
 import { player, playIcon, speed, clock, markFrames } from '/shared/player.js';
 
 const FRAME = 1 / 30;
@@ -61,7 +64,6 @@ function surround(next) {
   sun.color.set(hard.color);
   sun.intensity = hard.intensity;
   floor.visible = !around;
-  for (const [prop, { mesh }] of Object.entries(world.props)) mesh.visible = !around?.covers.includes(prop);
   shots = cameras(clip, world, bounds, glass, around?.solids);
   $('environment').hidden = !clip.environment;
 }
@@ -85,6 +87,8 @@ async function setOutside(value) {
 
 const views = saved.views ?? {};
 let viewKey = null, start = START, shot = saved.shot ?? 'default', shots = {}, glass = LENSES[saved.glass] ? saved.glass : 'fisheye', frame = {};
+const bend = () => (shot === 'follow' && LENSES[glass].fisheye ? { ...frame, wide: THREE.MathUtils.degToRad(camera.fov / 2) } : null);
+const lens = optics(camera, bend);
 function look(key, view = START) {
   keepView();
   [viewKey, start] = [key, view];
@@ -136,6 +140,59 @@ function film(cam) {
   if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
 }
 
+// The layers of the scene. The panel owns the selection and what is hidden, the stage shows both. See core/layers.js.
+
+const INSIDE = 1.15, HALF = THREE.MathUtils.degToRad(35 / 2); // the room around a framed thing, half the angle of the free camera
+let ui = null, kept = saved.scene ?? {}; // what the user selected and hid in the open clip, for a new version of its script
+
+const isShown = (id) => (ui?.visible(id) ?? true) && !around?.covers.some((prop) => propId(prop) === id);
+function keepScene() {
+  if (ui && clip) kept = { ...kept, hidden: ui.hidden, solo: ui.soloed, selected: ui.selected };
+}
+function showLayers(next) {
+  if (kept.clip !== name) kept = { clip: name };
+  ui?.load({ layers: next.layers, duration: next.file.duration, ...kept });
+  next.visible = isShown;
+}
+function pick(x, y) {
+  const hits = lens.aim(x, y).intersectObjects([...world.seen(), around?.group ?? floor], true);
+  return hits[0]?.object.userData.layer ?? null;
+}
+const distanceFor = (radius) => (INSIDE * radius) / Math.sin(HALF);
+/** Moves the free camera, along its own line of sight, until a sphere fills the frame. */
+function frameSphere({ center, radius }) {
+  if (shot !== 'default') setShot('default');
+  const way = camera.position.clone().sub(controls.target).setLength(THREE.MathUtils.clamp(distanceFor(radius), controls.minDistance, controls.maxDistance));
+  controls.target.copy(center);
+  camera.position.copy(center).add(way);
+}
+function frameLayer(id) {
+  const box = new THREE.Box3();
+  for (const mesh of world.meshes.get(id) ?? []) if (mesh.visible) box.expandByObject(mesh);
+  if (!box.isEmpty()) frameSphere(box.getBoundingSphere(new THREE.Sphere()));
+}
+function zoom(factor) {
+  if (shot !== 'default') setShot('default');
+  const way = camera.position.clone().sub(controls.target);
+  way.setLength(THREE.MathUtils.clamp(way.length() / factor, controls.minDistance, controls.maxDistance));
+  camera.position.copy(controls.target).add(way);
+}
+/** Draws the box around the selected layer and tells the panel the zoom: 100% is the whole scene. */
+function mark() {
+  const seen = new Set(world.seen()), meshes = (world.meshes.get(ui.selected) ?? []).filter((mesh) => seen.has(mesh));
+  const corners = meshes.flatMap((mesh) => {
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const { min, max } = mesh.geometry.boundingBox;
+    return Array.from({ length: 8 }, (_, i) => lens.flat(mesh.localToWorld(new THREE.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z))));
+  }).filter(({ front }) => front);
+  $('chosen').hidden = !corners.length;
+  if (corners.length) {
+    const xs = corners.map(({ x }) => x), ys = corners.map(({ y }) => y), left = Math.min(...xs), top = Math.min(...ys);
+    Object.assign($('chosen').style, { left: `${left}px`, top: `${top}px`, width: `${Math.max(...xs) - left}px`, height: `${Math.max(...ys) - top}px` });
+  }
+  if (shot === 'default') ui.zoom((100 * distanceFor(bounds.radius)) / camera.position.distanceTo(controls.target));
+}
+
 // Playback. `now` runs on across loops, so the ground of a travelling clip never jumps.
 
 let clip = null, world = null, pushes = null, bounds = null, name = '', now = 0, playing = saved.playing ?? true, rate = saved.rate ?? 1;
@@ -177,9 +234,12 @@ async function load(next, { keepTime = false, trail } = {}) {
     made.group.add(drawTrails(made, trail), ...signs.map((sign) => sign.group));
     made.on = layers;
     world?.dispose();
+    keepScene();
     [clip, world, pushes] = [file, made, { update: (t) => signs.forEach((sign) => sign.update(t)) }];
     scene.add(world.group);
     light(bounds);
+    controls.maxDistance = Math.max(30, 1.5 * distanceFor(bounds.radius));
+    showLayers(made);
     surround(nextPlace);
     if (viewKey !== (clip.camera ? name : '')) look(clip.camera ? name : '', clip.camera);
     show(keepTime ? now : 0);
@@ -242,7 +302,7 @@ $('record').onclick = () => (recording ? recording.abort() : record().catch(fail
 $('play').onclick = () => setPlaying(!playing);
 $('time').oninput = (e) => { setPlaying(false); show(Number(e.target.value) * clip.duration * 0.99999); };
 addEventListener('keydown', (e) => {
-  if (!clip || recording || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!clip || recording || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === ' ') setPlaying(!playing);
   else if (e.code === 'KeyB') panel.toggle();
   else if (e.code === 'KeyE' && clip.environment) setOutside(!outside);
@@ -258,11 +318,12 @@ addEventListener('keydown', (e) => {
 
 // The frame is what the video gets. The window shows more of the scene around it, under the controls.
 function resize() {
-  const side = panel.width, room = [innerWidth - side - 32, innerHeight - 152], width = Math.max(160, Math.min(room[0], (room[1] * 16) / 9)), height = (width * 9) / 16;
+  const side = panel.width, dock = $('dock').offsetHeight, room = [innerWidth - side - 32, innerHeight - 104 - dock], width = Math.max(160, Math.min(room[0], (room[1] * 16) / 9)), height = (width * 9) / 16;
   const left = side + (innerWidth - side - width) / 2, top = 72 + Math.max(0, room[1] - height) / 2;
   Object.assign($('frame').style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
   frame = { x: ((left + width / 2) / innerWidth) * 2 - 1, y: 1 - ((top + height / 2) / innerHeight) * 2, height: height / innerHeight, aspect: innerWidth / innerHeight };
   document.body.style.setProperty('--side', `${side}px`);
+  document.body.style.setProperty('--dock', `${dock}px`);
   $('frame').toggleAttribute('data-mask', shot !== 'default');
   $('stage').style.cssText = recording ? $('frame').style.cssText : '';
   if (!recording) {
@@ -274,36 +335,38 @@ function resize() {
   camera.setViewOffset(width, height, -left, -top, innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
+new ResizeObserver(resize).observe($('dock')); // its rows wrap in a narrow window
 
 // The agent edits files; the viewer follows. A changed clip opens itself and keeps the time and the camera.
 
 const view = () => ({
   clip: name, time: clip ? Number(local().toFixed(3)) : 0, playing, rate, layers, shot, glass, outside,
-  camera: camera.position.toArray(), target: controls.target.toArray(),
+  camera: camera.position.toArray(), target: controls.target.toArray(), selected: ui?.selected ?? null, hidden: ui?.hidden ?? [], solo: ui?.soloed ?? null,
 });
+/** Loads the page again, and the user sees the same as before. */
+function reload() {
+  keepView();
+  keepScene();
+  sessionStorage.setItem('view', JSON.stringify({ ...view(), views, layers, scene: kept }));
+  location.reload();
+}
 const events = listen();
 // After a restart of the server the page may have missed changes, so it loads everything again.
 let lost = false;
 events.onerror = () => { lost = true; };
 events.onopen = () => {
-  if (!lost) return;
-  keepView();
-  sessionStorage.setItem('view', JSON.stringify({ ...view(), views, layers }));
-  location.reload();
+  if (lost) reload();
 };
 events.onmessage = async ({ data }) => {
   const { dir, changed, renamed } = JSON.parse(data);
-  if (dir !== 'animations') {
-    keepView();
-    sessionStorage.setItem('view', JSON.stringify({ ...view(), views, layers }));
-    return location.reload();
-  }
+  if (dir !== 'animations') return reload();
   version = Date.now();
   await panel.refresh();
   // A clip that only moved stays on the stage as it is, with its new name.
   if (renamed && renamed[0] === name) {
     keepView();
     name = renamed[1];
+    kept.clip = name;
     if (viewKey === renamed[0]) [viewKey, views[name]] = [name, views[viewKey]];
     panel.select(name);
   }
@@ -342,6 +405,7 @@ async function record({ fps = 60, width = 1920, height = 1080, detail = 2, from 
   };
   let id = null;
   document.body.toggleAttribute('data-recording', true);
+  $('chosen').hidden = true;
   setPlaying(false);
   fail(null);
   try {
@@ -445,32 +509,49 @@ if (inStudio && parent !== window) {
   studio = await connect({
     canvas: $('stage'), camera, floor, clip: () => clip, world: () => world, around: () => around, time: () => local(), still, goTo, marked,
     view: () => ({ shot, glass, outside, layers: { ...layers }, camera: camera.position.toArray(), target: controls.target.toArray() }),
-    bend: () => (shot === 'follow' && LENSES[glass].fisheye ? { ...frame, wide: THREE.MathUtils.degToRad(camera.fov / 2) } : null),
+    lens,
     draw: () => { aim(); draw(camera, 1536, frame); },
     look: ({ view, time }) => { setPlaying(false); goTo(view, time); },
     open: (place) => { opened = place; },
   }).catch((error) => { console.error(error); return null; });
 }
-if (studio) {
-  // A press stops the animation, and a click sets a pin on the frame that the user saw. A drag turns the camera, and the animation goes on.
-  let press = null;
-  $('stage').addEventListener('pointerdown', (e) => {
-    if (e.button || !clip || recording) return;
-    press = { x: e.clientX, y: e.clientY, stopped: playing };
-    if (playing) step(0);
-  });
-  $('stage').addEventListener('pointermove', (e) => {
-    if (!press || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 4) return;
-    if (press.stopped) setPlaying(true);
-    press = null;
-  });
-  $('stage').addEventListener('pointerup', (e) => {
-    if (press) { step(0); studio.click(e.clientX, e.clientY); }
-    press = null;
-  });
-  $('stage').addEventListener('pointercancel', () => { press = null; });
-  controls.addEventListener('start', () => studio.turned());
-}
+if (studio) controls.addEventListener('start', () => studio.turned());
+
+ui = inspector({
+  panel: $('scene'), bar: document.querySelector('footer'),
+  onVisibility: () => { if (clip) show(now); },
+  onSeek: (time) => { if (clip) go(clip.loop ? now - local() + Math.min(time, clip.duration * 0.99999) : time); },
+  onFit: () => { if (clip) frameSphere(bounds); },
+  onFrame: (id) => { if (clip) frameLayer(id); },
+  onZoom: (factor) => { if (clip) zoom(factor); },
+  onComment: studio ? (on) => { $('stage').toggleAttribute('data-comment', on); if (!on) studio.close(); } : undefined,
+});
+
+// The keys of the layers would change the video.
+addEventListener('keydown', (e) => { if (recording) e.stopPropagation(); }, true);
+
+// A press stops the animation, and a click takes the frame that the user saw: it selects a layer or, with the comment tool, sets a pin.
+// A drag turns the camera, and the animation goes on.
+let press = null;
+$('stage').addEventListener('pointerdown', (e) => {
+  if (e.button || !clip || recording) return;
+  press = { x: e.clientX, y: e.clientY, stopped: playing };
+  if (playing) step(0);
+});
+$('stage').addEventListener('pointermove', (e) => {
+  if (!press || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 4) return;
+  if (press.stopped) setPlaying(true);
+  press = null;
+});
+$('stage').addEventListener('pointerup', (e) => {
+  if (press) {
+    step(0);
+    if (ui.commenting) studio.click(e.clientX, e.clientY);
+    else ui.select(pick(e.clientX, e.clientY));
+  }
+  press = null;
+});
+$('stage').addEventListener('pointercancel', () => { press = null; });
 
 await panel.refresh();
 setPlaying(playing);
@@ -492,9 +573,11 @@ if (!navigator.webdriver || studio || location.hash === '#live') {
         if (!clip.loop && now >= clip.duration) setPlaying(false);
       }
       clock(local(), clip.duration);
+      ui.time(local());
     }
     if (clip) aim();
     draw(camera, 1536, frame);
+    if (clip) mark();
     if (opened && (playing || !still(opened.time))) studio.close(); // as in Agent Runner, another frame closes the comment
     studio?.drawn();
   });

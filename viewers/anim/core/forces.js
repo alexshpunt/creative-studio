@@ -55,7 +55,7 @@ export function drawForces(world) {
   }
   const update = (t) => {
     for (const { arrow, shaft, material, force, rig } of arrows) {
-      const on = force.push && t >= force.from && t <= force.to + STAY, bone = rig.bones[force.on];
+      const on = rig.root.visible && force.push && t >= force.from && t <= force.to + STAY, bone = rig.bones[force.on];
       arrow.visible = Boolean(on);
       if (!on) continue;
       const tip = bone.localToWorld(V(force.at)), space = force.in === 'body' ? bone : rig.root;

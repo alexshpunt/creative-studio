@@ -11,11 +11,12 @@ const EASE = {
 /**
  * One channel over time: keys([[time, value, ease?], ...], { loop }) → (t) => value.
  * `ease` shapes the segment that starts at its key. Without it the curve is smooth, passes through
- * every key and never overshoots one. `loop` is the period in seconds.
+ * every key and never overshoots one. `loop` is the period in seconds. The curve has the times of its keys in `times`,
+ * for a track of the layer tree: { name: 'Wave', part: 'armR', keys: curve.times }.
  */
 export function keys(list, { loop } = {}) {
-  const k = [...list].sort((a, b) => a[0] - b[0]);
-  if (k.length === 1) return () => k[0][1];
+  const k = [...list].sort((a, b) => a[0] - b[0]), times = k.map(([time]) => time);
+  if (k.length === 1) return Object.assign(() => k[0][1], { times });
   const n = k.length;
   const at = (i) => {
     if (!loop) return k[Math.min(n - 1, Math.max(0, i))];
@@ -32,7 +33,7 @@ export function keys(list, { loop } = {}) {
     const mean = (v2 - v0) / (t2 - t0);
     return Math.sign(mean) * Math.min(Math.abs(mean), limit);
   };
-  return (time) => {
+  const curve = (time) => {
     let t = time;
     if (loop) t = k[0][0] + ((((time - k[0][0]) % loop) + loop) % loop);
     else if (t <= k[0][0]) return k[0][1];
@@ -48,14 +49,31 @@ export function keys(list, { loop } = {}) {
     return (2 * u3 - 3 * u2 + 1) * v0 + (u3 - 2 * u2 + u) * h * slope(i)
       + (3 * u2 - 2 * u3) * v1 + (u3 - u2) * h * slope(i + 1);
   };
+  return Object.assign(curve, { times });
+}
+
+// The motions of a set of channels for the layer tree. Channels of a part that share their keys are one motion, and with a name all
+// channels of a part are. A channel that keeps its value is none.
+function tracksOf(channels, { loop, lag, name }) {
+  const tracks = new Map();
+  for (const [part, set] of Object.entries(channels)) for (const [channel, list] of Object.entries(set)) {
+    if (list.every(([, value]) => value === list[0][1])) continue;
+    const times = list.map(([time]) => time + (lag[part] ?? 0)), key = name ? part : `${part} ${times}`;
+    if (!tracks.has(key)) tracks.set(key, { part, name, channels: [], keys: [], loop });
+    const track = tracks.get(key);
+    track.channels.push(channel);
+    track.keys = [...new Set([...track.keys, ...times])].sort((a, b) => a - b);
+  }
+  return [...tracks.values()];
 }
 
 /**
  * Pose to pose: poses([[time, pose, ease?], ...], { loop, lag }) → (t) => pose.
  * A key pose lists only the channels it cares about; the other channels pass through it.
  * `lag` delays whole parts for overlap: { head: 0.05, handL: 0.08 } in seconds.
+ * The layer tree shows its keys, under `name` if it has one. A pose that calls it passes them on: `tracks: [...wave.tracks]`.
  */
-export function poses(list, { loop, lag = {} } = {}) {
+export function poses(list, { loop, lag = {}, name } = {}) {
   const channels = {};
   for (const [time, pose, ease] of list) {
     for (const [part, values] of Object.entries(pose)) {
@@ -66,8 +84,15 @@ export function poses(list, { loop, lag = {} } = {}) {
   }
   const curves = Object.entries(channels).map(([part, names]) =>
     [part, Object.entries(names).map(([name, list]) => [name, keys(list, { loop })])]);
-  return (t) => Object.fromEntries(curves.map(([part, names]) =>
+  const pose = (t) => Object.fromEntries(curves.map(([part, names]) =>
     [part, Object.fromEntries(names.map(([name, curve]) => [name, curve(t - (lag[part] ?? 0))]))]));
+  return Object.assign(pose, { tracks: tracksOf(channels, { loop, lag, name }) });
+}
+
+/** The way of an actor or a prop for `move`: moves([[time, { x, yaw }, ease?], ...], { loop, name }) → (t) => offsets. */
+export function moves(list, options) {
+  const curve = poses(list.map(([time, move, ease]) => [time, { move }, ease]), options);
+  return Object.assign((t) => curve(t).move, { tracks: curve.tracks.map((track) => ({ ...track, part: undefined })) });
 }
 
 /**

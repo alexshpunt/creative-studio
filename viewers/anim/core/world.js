@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Rig, SIZE, turn } from './rig.js';
 import { Collider } from './collide.js';
+import { actorId, actorsOf, boneId, layersOf, present, propId } from './layers.js';
 import { boxOf, centerOfMass, corners, flight, massPoints, roll } from './physics.js';
 
 export const LAYERS = ['physics', 'contacts', 'collisions'];
@@ -44,7 +45,9 @@ export class World {
     this.colliders = {};
     this.on = Object.fromEntries(LAYERS.map((l) => [l, true]));
     this.active = new Set();
-    for (const [name, item] of Object.entries(file.actors ?? { hero: { ...file, at: undefined } })) {
+    /** What the user wants to see: the viewer hides layers by their id. */
+    this.visible = () => true;
+    for (const [name, item] of Object.entries(actorsOf(file))) {
       const rig = new Rig({ color: item.color });
       this.group.add(rig.root);
       const collide = item.collide ?? true;
@@ -64,8 +67,46 @@ export class World {
       this.group.add(mesh);
       this.props[name] = { item, mesh, half: V(w, h, d).multiplyScalar(0.5) };
     }
+    this.layers = layersOf(file);
+    this.meshes = this.#meshes();
     for (const actor of Object.values(this.actors)) this.#prepare(actor);
     this.update(0);
+  }
+
+  // The meshes of each layer by its id, with those of the layers inside it. A mesh knows the id of its own layer.
+  #meshes() {
+    const own = new Map(Object.entries(this.props).map(([name, { mesh }]) => [propId(name), [mesh]]));
+    for (const { name, rig } of Object.values(this.actors)) {
+      for (const [bone, joint] of Object.entries(rig.bones)) own.set(boneId(name, bone), joint.children.filter((o) => o.isMesh));
+    }
+    for (const [layer, meshes] of own) for (const mesh of meshes) mesh.userData.layer = layer;
+    const all = new Map();
+    const gather = ({ id, children }) => {
+      const meshes = [...(own.get(id) ?? []), ...children.flatMap(gather)];
+      all.set(id, meshes);
+      return meshes;
+    };
+    this.layers.forEach(gather);
+    return all;
+  }
+
+  /** Shows what is on the stage at `t` and what the user did not hide. */
+  reveal(t) {
+    for (const { name, item, rig } of Object.values(this.actors)) {
+      rig.root.visible = present(item, t) && this.visible(actorId(name));
+      for (const bone of Object.keys(rig.bones)) for (const mesh of this.meshes.get(boneId(name, bone))) mesh.visible = this.visible(boneId(name, bone));
+    }
+    for (const [name, { item, mesh }] of Object.entries(this.props)) mesh.visible = present(item, t) && this.visible(propId(name));
+    for (const trail of this.group.getObjectsByProperty('name', 'trail')) trail.visible = this.actors[trail.userData.actor].rig.root.visible;
+  }
+
+  /** The meshes that the user can see now, for a ray from the pointer. */
+  seen() {
+    const { props, actors } = this;
+    return [
+      ...Object.values(actors).filter(({ rig }) => rig.root.visible).flatMap(({ name }) => this.meshes.get(actorId(name))),
+      ...Object.values(props).map(({ mesh }) => mesh),
+    ].filter((mesh) => mesh.visible);
   }
 
   // Solves the flights and the rolls, and finds where a limb is when a contact without `at` begins.
@@ -240,7 +281,8 @@ export class World {
       duration: this.file.duration,
       loop: this.file.loop,
       stage: (t) => this.#stage(t),
-      props: () => Object.entries(this.props).map(([name, p]) => [name, boxOf(p, V(0, p.half.y, 0))]),
+      props: () => Object.entries(this.props).map(([name, p]) => [name, boxOf(p, V(0, p.half.y, 0)), p.item]),
+      here: present,
       weight: (actor, t) => Math.max(0, ...actor.collide.map((c) => strength(c, t))),
       touches: (actor, t) => (this.on.contacts ? actor.contacts.filter((c) => !c.aim && !c.push && strength(c, t) > 0) : []),
     }));
@@ -253,6 +295,7 @@ export class World {
     if (!this.on.collisions) collider.report(t);
     else if (collider.apply(t)) active.push('collisions');
     this.active = new Set(active);
+    this.reveal(t);
     this.group.updateMatrixWorld(true);
   }
 

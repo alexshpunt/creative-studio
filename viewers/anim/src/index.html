@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/src/viewer.css">
 <script src="/shared/look.js"></script>
+<link rel="stylesheet" href="/shared/inspector.css">
 <script type="importmap">
 { "imports": { "llm-anim": "/core/index.js", "three": "/node_modules/three/build/three.webgpu.js", "three/webgpu": "/node_modules/three/build/three.webgpu.js", "three/tsl": "/node_modules/three/build/three.tsl.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
 </script>
@@ -14,6 +15,7 @@
 <body>
 <canvas id="stage"></canvas>
 <div id="frame" aria-hidden="true"></div>
+<div id="chosen" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
 <nav id="project" class="floating"></nav>
 <div id="shots" class="floating">
   <div id="cameras" class="button-plate" role="group" aria-label="Camera"></div>
@@ -23,7 +25,10 @@
 </div>
 <div id="layers" class="floating button-plate" role="group" aria-label="Layers"></div>
 <p id="error" class="failure" role="alert" hidden></p>
-<footer class="floating"></footer>
+<div id="dock">
+  <footer class="floating"></footer>
+  <section id="scene" class="floating" aria-label="Layers of the scene"></section>
+</div>
 <script type="module" src="/src/viewer.js"></script>
 </body>
 </html>

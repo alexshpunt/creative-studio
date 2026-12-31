@@ -54,7 +54,7 @@ export function drawTrails(world, wanted) {
   const group = new THREE.Group();
   for (const { name, item } of Object.values(world.actors)) {
     const paths = trails(world, name, wanted ?? item.trails ?? []);
-    for (const path of Object.values(paths)) group.add(line(path), dots(path));
+    for (const path of Object.values(paths)) group.add(...[line(path), dots(path)].map((trail) => Object.assign(trail, { name: 'trail', userData: { actor: name } })));
   }
   return group;
 }

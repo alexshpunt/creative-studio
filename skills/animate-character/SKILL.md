@@ -29,6 +29,7 @@ The tools need a browser for pictures. In WSL some of them use Edge or Chrome of
 
 - **An animation is a script.** One file in `animations/`, in any folder, is one clip or one scene: transforms over time, written as code. No binary formats, no editor data, no hidden state.
 - **The character is a plain biped** made of cubes: pelvis, three spine bones, neck, head, clavicles, arms, hands, legs, feet and toes. No fingers. Left is blue, right is orange.
+- **A new work has layers.** Give each object a name and each motion a track, see [Layers and tracks](#layers-and-tracks). The user finds, hides and comments on the parts by them.
 
 ## Work on an animation
 
@@ -73,7 +74,7 @@ Units are metres and degrees. Y is up, the character faces +Z and its left is +X
 | `footL/R` | The foot is placed in the world by IK: `x y z` offset of the sole from standing, `out` to its side, `turn` toes out, `pitch` heel up (rolls over the ball) or, when negative, toes up (rolls over the heel), `roll`, `toe` bend (automatic near the ground), `knee` outwards |
 | `legL/R` | Used when `foot.ik` is 0, for flips and other moves without ground contact: `swing` `out` `twist` `bend`, and `ankleYaw` `ankleRoll` of the foot against the shin. `ik` from 0 to 1 blends the two |
 
-Helpers in `ENGINE/core/motion.js`: `poses` (pose to pose, with `lag` for overlap), `keys` (one channel), `mirror`, `add` and `wave`. A clip can also use plain math. Small examples are in `ENGINE/tests/project/animations/`.
+Helpers in `ENGINE/core/motion.js`: `poses` (pose to pose, with `lag` for overlap), `moves` (the same for `move`), `keys` (one channel), `mirror`, `add` and `wave`. A clip can also use plain math. Small examples are in `ENGINE/tests/project/animations/`.
 
 ## Scenes
 
@@ -101,6 +102,34 @@ export default {
 - A scene can import other clips and layer over them with `add`.
 - An actor who crosses the scene uses `move`. `speed` is only for cycles on the empty floor: it scrolls the floor, not the props.
 - The contact sheet frames the whole scene. Add `--focus hero` to frame one actor. The checks also report a foot that stands on nothing.
+
+### Layers and tracks
+
+The viewer lists the groups, actors, limbs, bones and props of a clip, with the time of each motion. Write a new work so that this list tells what happens. `ENGINE/tests/project/animations/meeting.js` is a full example.
+
+```js
+import { moves, poses } from 'llm-anim';
+
+const DOWN = { out: 10, bend: 12 }, UP = { out: 100, bend: 80 };
+const wave = poses([[0.3, { armR: DOWN }], [0.8, { armR: UP }], [1.5, { armR: DOWN }]], { name: 'Wave' });
+
+export default {
+  duration: 4,
+  groups: { set: { name: 'Set' }, crates: { name: 'Crates', group: 'set' } },   // an outer group comes first
+  actors: { host: { name: 'Host', pose: (t) => ({ hips: { y: -0.02 }, ...wave(t) }), tracks: [...wave.tracks] } },
+  props: {
+    left: { name: 'Left crate', group: 'crates', size: [0.4, 0.4, 0.4], at: [-1, 0, -1], move: moves([[0.5, { x: 0 }], [1.5, { x: 0.4 }]], { name: 'Slide' }) },
+    lamp: { name: 'Lamp', group: 'set', size: [0.1, 1.4, 0.1], at: [1, 0, -1], from: 1, to: 3 },   // there only from second 1 to 3
+  },
+};
+```
+
+- The keys in `actors`, `props` and `groups` are the IDs of the layers. Do not change them when you edit the work: the viewer keeps the selection and the hidden layers by them. Change `name` instead. Two instances of one thing are two entries, each with its own key and name.
+- `from` and `to` of an actor or a prop say when it is there. Outside of this time it is not in the picture and touches nothing.
+- `poses` and `moves` know their keys. When such a function is itself the `pose` or the `move`, its tracks appear without more work. A function around it hides them: pass them on in `tracks`, as above. Without `name`, a track has the name of its part and channel.
+- For `keys` and plain math, write the track yourself: `tracks: [{ name: 'Swing', part: 'armL', keys: swing.times }]`, or with `from` and `to` when there are no keys. `part` is a part of the pose, and without it the track belongs to the whole actor. Take the times from the script. If a motion has no times of its own, give it no track.
+- Flights, rolls, contacts and forces get their tracks from their own windows.
+- In the viewer, a click on a thing or on its row selects it. `V` hides it, `S` shows only it, `F` frames it, `0` shows the whole scene, `+` and `-` zoom. This does not change the script, but a video of the Record button does not show what is hidden.
 
 ## Cameras and video
 

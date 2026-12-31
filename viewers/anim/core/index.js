@@ -11,6 +11,7 @@ export * from './warp.js';
 // The body, the scene and their physics: for a clip that measures itself, and for simulations.
 export * from './rig.js';
 export * from './world.js';
+export * from './layers.js';
 export * from './physics.js';
 export * from './forces.js';
 export * from './constraints.js';

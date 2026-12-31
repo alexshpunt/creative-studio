@@ -12,39 +12,16 @@ const round = (n, digits = 3) => Number(n.toFixed(digits)) || 0;
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
 /** `clip`, `world`, `around` and `view` give what is on the stage now, `time` its moment, and `still(time)` says if the stage stands on that frame.
- *  `bend` is the fisheye of the shot, or null. `goTo(view, time)` changes what is on the stage and `draw` draws it at once.
+ *  `lens` is the way between the window and the world, see lens.js. `goTo(view, time)` changes what is on the stage and `draw` draws it at once.
  *  `look` goes there for the user, `open` gets the place of the open comment, and `marked` all comments. */
-export async function connect({ canvas, camera, floor, clip, world, around, view, time, still, bend, goTo, draw, look, open, marked }) {
+export async function connect({ canvas, camera, floor, clip, world, around, view, time, still, lens, goTo, draw, look, open, marked }) {
   const isHere = new URLSearchParams(location.search).get('parts') === 'here'; // see look.js
   const { default: framePage } = await import(isHere ? '/studio/frame-page.js' : `${location.ancestorOrigins[0]}/common-ui/annotations/frame-page.js`);
-  const ray = new THREE.Raycaster();
+  const { flat, aim } = lens, sight = new THREE.Raycaster();
   let opened = false;
-
-  // The lens
-
-  /** Where a point of the world is in the window. */
-  function flat(point) {
-    const lens = bend(), p = point.clone();
-    if (!lens) {
-      p.project(camera);
-      return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight, front: p.z < 1 };
-    }
-    const { x, y, height, aspect, wide } = lens, d = p.applyMatrix4(camera.matrixWorldInverse).normalize();
-    const far = Math.hypot(d.x, d.y) || 1, r = Math.acos(THREE.MathUtils.clamp(-d.z, -1, 1)) / wide;
-    return { x: ((x + ((d.x / far) * r * height) / aspect + 1) / 2) * innerWidth, y: ((1 - y - (d.y / far) * r * height) / 2) * innerHeight, front: true };
-  }
-  function aim(left, top) {
-    const lens = bend(), at = new THREE.Vector2((left / innerWidth) * 2 - 1, 1 - (top / innerHeight) * 2);
-    ray.near = 0; ray.far = Infinity;
-    if (!lens) return ray.setFromCamera(at, camera);
-    const { x, y, height, aspect, wide } = lens, p = V(((at.x - x) * aspect) / height, (at.y - y) / height, 0), r = p.length() || 1e-6, angle = r * wide;
-    ray.set(camera.position, V((p.x / r) * Math.sin(angle), (p.y / r) * Math.sin(angle), -Math.cos(angle)).transformDirection(camera.matrixWorld));
-  }
 
   // The places
 
-  const bodies = () => Object.values(world().actors).map(({ rig }) => rig.root);
-  const boxes = () => Object.values(world().props).map(({ mesh }) => mesh).filter((mesh) => mesh.visible);
   /** What holds the place, null for a place in the world, undefined when it is gone. */
   function holder({ actor, bone, prop }) {
     if (prop) return world().props[prop]?.mesh;
@@ -65,9 +42,8 @@ export async function connect({ canvas, camera, floor, clip, world, around, view
   }
   function under(left, top) {
     if (!world()) return null;
-    aim(left, top);
-    const ground = around() ? [around().group] : floor.visible ? [floor] : [];
-    const hit = ray.intersectObjects([...bodies(), ...boxes(), ...ground], true)[0], seen = view(), at = time();
+    const ray = aim(left, top), ground = around() ? [around().group] : floor.visible ? [floor] : [];
+    const hit = ray.intersectObjects([...world().seen(), ...ground], true)[0], seen = view(), at = time();
     // Beside everything the comment is on the frame. Its pin floats as far away as what the camera looks at.
     const point = hit?.point ?? ray.ray.at(camera.position.distanceTo(V(...seen.target)), V());
     const { name, ...thing } = hit ? thingOf(hit) : {}, held = holder(thing), local = held ? held.worldToLocal(point.clone()) : point;
@@ -79,9 +55,9 @@ export async function connect({ canvas, camera, floor, clip, world, around, view
     };
   }
   function hidden(point) {
-    ray.set(camera.position, point.clone().sub(camera.position).normalize());
-    ray.near = 0; ray.far = point.distanceTo(camera.position) - NEAR;
-    return ray.intersectObjects([...bodies(), ...boxes()], true).length > 0;
+    sight.set(camera.position, point.clone().sub(camera.position).normalize());
+    sight.far = point.distanceTo(camera.position) - NEAR;
+    return sight.intersectObjects(world().seen(), true).length > 0;
   }
   function spotOf(place) {
     const point = world() && pointOf(place);
