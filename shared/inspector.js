@@ -153,7 +153,7 @@ export function inspector(options) {
     else if (key === 's' && id) isolate(id);
     else if (key === 'v' && id) toggleEye(id);
     else if (key === '0' && onFit) onFit();
-    else if (key === 'f' && onFrame && selected) onFrame(selected);
+    else if (key === 'f' && onFrame && selected) controls.frame.click();
     else if ((key === '+' || key === '=') && onZoom) onZoom(1.25);
     else if (key === '-' && onZoom) onZoom(.8);
     else if ((key === 'arrowup' || key === 'arrowdown') && panel.contains(event.target)) {
@@ -166,6 +166,7 @@ export function inspector(options) {
     event.preventDefault();
     event.stopPropagation();
   }
+  refresh();
   document.addEventListener('keydown', keydown, true);
   return {
     load, select, solo, zoom: controls.zoom,

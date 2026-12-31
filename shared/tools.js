@@ -49,7 +49,7 @@ export function toolbar({ bar, onFit, onZoom, onFrame, onComment }, selection) {
   if (onComment) tools.append(comment);
   bar.append(path, tools);
   return {
-    comment,
+    comment, frame,
     get commenting() { return comment.getAttribute('aria-pressed') === 'true'; },
     update(title, canFrame) {
       if (path.title !== title) path.textContent = path.title = title;
