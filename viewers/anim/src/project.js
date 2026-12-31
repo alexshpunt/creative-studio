@@ -18,7 +18,7 @@ const inFolder = (folder, name) => (folder ? `${folder}/${name}` : name);
 export function project(panel, { open, resized }) {
   const saved = JSON.parse(localStorage.getItem('project') ?? '{}');
   const opened = new Set(saved.opened);
-  let tree = { folders: [], files: [] }, current = '', shown = saved.shown ?? true, busy = false, dragged = null;
+  let tree = { folders: [], files: [] }, current = '', shown = saved.shown ?? (innerWidth > 900), busy = false, dragged = null;
   const undo = [];
 
   panel.innerHTML = `<header><button id="toggle">${icon('panel')}</button><h1>Animations</h1><button id="add" title="New folder" aria-label="New folder">${icon('add')}</button></header>

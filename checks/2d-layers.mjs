@@ -162,6 +162,7 @@ async function comments(page) {
   await inside.locator('.cs-row[data-id="sky"] .cs-label').click();
   await inside.locator('#box').waitFor();
   const { x, y, width } = await inside.locator('#box').boundingBox(), at = (place) => [x + place[0] * width / SIZE[0], y + place[1] * width / SIZE[0]];
+  assert.ok(at(MOON)[0] < (await inside.locator('#panel').boundingBox()).x, 'the moon is in the new frame');
   await page.mouse.click(...at(MOON));
   await frame.waitForFunction(() => document.querySelector('.cs-chosen')?.dataset.id === 'moon');
   assert.equal(await frame.evaluate(() => places.length), 0, 'a selection opens no comment');

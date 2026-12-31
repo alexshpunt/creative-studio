@@ -17,7 +17,8 @@ const inStudio = new URLSearchParams(location.search).has('studio'), hasComments
 document.documentElement.toggleAttribute('data-studio', inStudio);
 
 let name = decodeURIComponent(location.hash.slice(1)), wanted = name, art = null, version = Date.now(), loading = 0;
-const kept = JSON.parse(sessionStorage.getItem('view') ?? '{}'), saved = kept.name === name ? kept : {}; // survives the reload after a change of core/ or kit/
+const viewKey = inStudio ? 'embedded-view' : 'view';
+const kept = JSON.parse(sessionStorage.getItem(viewKey) ?? '{}'), saved = kept.name === name ? kept : {}; // survives the reload after a change of core/ or kit/
 let renderer = null, area = null, point = saved.point ?? null, view = saved.view ?? null; // view: { corner, zoom } in units and CSS px; null fits the picture. area: what the selected layer paints, [x, y, width, height]
 
 const ui = inspector({
@@ -72,7 +73,7 @@ function draw() {
 
 let reporting = 0;
 function report() {
-  sessionStorage.setItem('view', JSON.stringify({ name, view, point }));
+  sessionStorage.setItem(viewKey, JSON.stringify({ name, view, point }));
   clearTimeout(reporting);
   reporting = setTimeout(() => {
     const state = { scene: name, gpu: renderer?.gpuName, error: problem.hidden ? null : problem.textContent };

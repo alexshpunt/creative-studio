@@ -85,7 +85,7 @@ export async function check(page) {
   await seek(2);
   await press('actor:host', '.cs-solo');
   await page.keyboard.press('Escape');
-  assert.equal(await picture(), hidden);
+  assert.ok(await picture() === hidden, 'leaving solo restores the frame after a seek');
   await page.locator('.cs-reset').click();
   assert.notEqual(await picture(), hidden);
 
@@ -123,7 +123,7 @@ export async function check(page) {
   await page.locator('#toggle').click();
   await page.setViewportSize({ width: 360, height: 640 });
   await drawn();
-  for (const part of ['#play', '#time', '.cs-tools', '#scene']) {
+  for (const part of ['#shots', '#layers', '#frame', '#play', '#time', '.cs-tools', '#scene']) {
     const { x, y, width, height } = await page.locator(part).boundingBox();
     assert.ok(x >= 0 && y >= 0 && x + width <= 360 && y + height <= 640, `${part} is outside of the window`);
   }

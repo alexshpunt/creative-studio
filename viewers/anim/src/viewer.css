@@ -80,3 +80,18 @@
   #layers button[aria-pressed=true]:hover { background: #26282c12; }
   #lens { font: inherit; color: inherit; background: var(--plate); border: 1px solid var(--line); border-radius: 6px; height: 32px; padding: 0 8px; cursor: pointer; }
 }
+
+@media (max-width: 900px) {
+  #project { z-index: 2; }
+  #shots {
+    left: 66px; right: 16px; transform: none; width: max-content;
+    max-width: calc(100vw - 82px); overflow-x: auto; scrollbar-width: thin;
+  }
+  [data-studio] #shots { left: 16px; max-width: calc(100vw - 32px); }
+  #layers { top: 68px; max-width: calc(100vw - 32px); overflow-x: auto; scrollbar-width: thin; }
+  #shots button, #layers button { padding-inline: 6px; white-space: nowrap; }
+  #record { min-width: auto; }
+  #dock footer { gap: 4px; }
+  #dock #track { flex-basis: 48px; }
+  #dock .cs-path { flex: 1 1 80px; }
+}

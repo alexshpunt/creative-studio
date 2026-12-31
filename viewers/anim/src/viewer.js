@@ -165,6 +165,9 @@ function frameSphere({ center, radius }) {
   const way = camera.position.clone().sub(controls.target).setLength(THREE.MathUtils.clamp(distanceFor(radius), controls.minDistance, controls.maxDistance));
   controls.target.copy(center);
   camera.position.copy(center).add(way);
+  // Do not carry the inertia of an earlier drag into the new frame.
+  controls.saveState();
+  controls.reset();
 }
 function frameLayer(id) {
   const box = new THREE.Box3();
@@ -318,8 +321,11 @@ addEventListener('keydown', (e) => {
 
 // The frame is what the video gets. The window shows more of the scene around it, under the controls.
 function resize() {
-  const side = panel.width, dock = $('dock').offsetHeight, room = [innerWidth - side - 32, innerHeight - 104 - dock], width = Math.max(160, Math.min(room[0], (room[1] * 16) / 9)), height = (width * 9) / 16;
-  const left = side + (innerWidth - side - width) / 2, top = 72 + Math.max(0, room[1] - height) / 2;
+  const side = panel.width, dock = $('dock').offsetHeight;
+  const above = Math.max($('shots').getBoundingClientRect().bottom, $('layers').getBoundingClientRect().bottom) + 10;
+  const room = [innerWidth - side - 32, innerHeight - above - 32 - dock];
+  const width = Math.max(80, Math.min(room[0], (room[1] * 16) / 9)), height = (width * 9) / 16;
+  const left = side + (innerWidth - side - width) / 2, top = above + Math.max(0, room[1] - height) / 2;
   Object.assign($('frame').style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
   frame = { x: ((left + width / 2) / innerWidth) * 2 - 1, y: 1 - ((top + height / 2) / innerHeight) * 2, height: height / innerHeight, aspect: innerWidth / innerHeight };
   document.body.style.setProperty('--side', `${side}px`);
