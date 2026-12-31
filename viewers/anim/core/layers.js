@@ -32,11 +32,12 @@ export const actorsOf = (file) => file.actors ?? { hero: { ...file, at: undefine
 export const present = ({ from = -Infinity, to = Infinity }, t) => t >= from && t <= to;
 
 // A track of a script as the layer tree wants it. Without its own times it runs from its first key to its last one.
-function timed({ part, name, channels, loop, keys, from = loop ? 0 : keys?.[0] ?? 0, to = loop ? Infinity : keys?.at(-1) ?? Infinity }, duration) {
+function timed({ id, part, name, channels, loop, keys, from = loop ? 0 : keys?.[0] ?? 0, to = loop ? Infinity : keys?.at(-1) ?? Infinity }, duration) {
   const title = name ?? (channels ? `${part ? boneName(part) : 'Move'}: ${channels.join(', ')}` : null);
   if (!title) throw new Error('a track needs a name');
   if (![from, to, ...(keys ?? [])].every((t) => typeof t === 'number' && !Number.isNaN(t)) || from > to) throw new Error(`the times of the track "${title}" are wrong`);
   const track = { name: title, start: Math.max(0, from), end: Math.min(duration, to) };
+  if (id != null) track.id = id;
   if (!keys) return track;
   const all = loop ? keys.flatMap((key) => {
     const first = ((key % loop) + loop) % loop;
@@ -48,10 +49,10 @@ function timed({ part, name, channels, loop, keys, from = loop ? 0 : keys?.[0] ?
 // What the engine itself does with an actor in a window of time.
 function windows({ physics = [], contacts = [], forces = [] }) {
   return [
-    ...physics.map(({ kind, name = kind === 'roll' ? 'Roll' : 'Flight', from, to }) => ({ name, from, to })),
+    ...physics.map(({ id, kind, name = kind === 'roll' ? 'Roll' : 'Flight', from, to }) => ({ id, name, from, to })),
     // A contact with `push` corrects the feet of a take. It is no motion of the script.
-    ...contacts.filter((c) => !c.push).map(({ limb, on, name = on ? `Contact with ${on}` : 'Contact', from, to }) => ({ part: limb, name, from, to })),
-    ...forces.map(({ on, name = 'Force', from, to }) => ({ part: on, name, from, to })),
+    ...contacts.filter((c) => !c.push).map(({ id, limb, on, name = on ? `Contact with ${on}` : 'Contact', from, to }) => ({ id, part: limb, name, from, to })),
+    ...forces.map(({ id, on, name = 'Force', from, to }) => ({ id, part: on, name, from, to })),
   ];
 }
 

@@ -71,7 +71,7 @@ const view = stage({
 });
 if (embedded) {
   studio = await connect({
-    clip: () => clip, time: () => time, playing: () => playing, go, wheel: view.wheel,
+    clip: () => clip, time: () => time, playing: () => playing, go, wheel: view.wheel, layersAtClick: view.layersAtClick,
     marked: (marks) => { moments = markFrames(marks, clip?.duration ?? 0, go); },
     open: (place) => { opened = place; },
   });

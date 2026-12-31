@@ -147,7 +147,7 @@ let ui = null, kept = saved.scene ?? {}; // what the user selected and hid in th
 
 const isShown = (id) => (ui?.visible(id) ?? true) && !around?.covers.some((prop) => propId(prop) === id);
 function keepScene() {
-  if (ui && clip) kept = { ...kept, hidden: ui.hidden, solo: ui.soloed, selected: ui.selected };
+  if (ui && clip) kept = { ...kept, hidden: ui.hidden, solo: ui.soloed, selected: ui.selected, trackId: ui.trackId };
 }
 function showLayers(next) {
   if (kept.clip !== name) kept = { clip: name };

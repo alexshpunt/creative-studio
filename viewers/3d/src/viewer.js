@@ -309,7 +309,7 @@ function drawLens() {
   if ($('guides').width !== wide || $('guides').height !== high) Object.assign($('guides'), { width: wide, height: high });
   guides.setTransform(ratio, 0, 0, ratio, 0, 0);
   drawGuides(guides, stage, lens, width, height, { left: inStudio ? 0 : 208, right: 0, top: 0, bottom: 0 }); // the list of scenes is at the left
-  const corners = spot ? cornersOf(new THREE.Box3().setFromCenterAndSize(spot, new THREE.Vector3().setScalar(stage.sphere.radius * 0.01))) : picked && stage.layers.corners(picked.layer);
+  const corners = spot ? cornersOf(new THREE.Box3().setFromCenterAndSize(spot, new THREE.Vector3().setScalar(stage.sphere.radius * 0.01))) : picked && ui.visible(picked.layer) && stage.layers.corners(picked.layer);
   if (corners) drawBox(guides, corners, camera, width, height);
 }
 

@@ -127,7 +127,7 @@ export default {
 - The keys in `actors`, `props` and `groups` are the IDs of the layers. Do not change them when you edit the work: the viewer keeps the selection and the hidden layers by them. Change `name` instead. Two instances of one thing are two entries, each with its own key and name.
 - `from` and `to` of an actor or a prop say when it is there. Outside of this time it is not in the picture and touches nothing.
 - `poses` and `moves` know their keys. When such a function is itself the `pose` or the `move`, its tracks appear without more work. A function around it hides them: pass them on in `tracks`, as above. Without `name`, a track has the name of its part and channel.
-- For `keys` and plain math, write the track yourself: `tracks: [{ name: 'Swing', part: 'armL', keys: swing.times }]`, or with `from` and `to` when there are no keys. `part` is a part of the pose, and without it the track belongs to the whole actor. Take the times from the script. If a motion has no times of its own, give it no track.
+- For `keys` and plain math, write the track yourself: `tracks: [{ id: 'swing', name: 'Swing', part: 'armL', keys: swing.times }]`, or with `from` and `to` when there are no keys. Give each custom track a stable `id` unique within its layer. `part` is a part of the pose, and without it the track belongs to the whole actor. Take the times from the script. If a motion has no times of its own, give it no track.
 - Flights, rolls, contacts and forces get their tracks from their own windows.
 - In the viewer, a click on a thing or on its row selects it. `V` hides it, `S` shows only it, `F` frames it, `0` shows the whole scene, `+` and `-` zoom. This does not change the script, but a video of the Record button does not show what is hidden.
 

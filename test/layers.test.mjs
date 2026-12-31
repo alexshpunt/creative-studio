@@ -30,6 +30,7 @@ test('motion IDs belong to one layer and explicit IDs take precedence over names
   assert.equal(new Set(ids('a')).size, 3);
   assert.equal(ids('a').at(-1), 'Rise');
   assert.deepEqual(ids('a'), ids('b'));
+  assert.throws(() => scene({ layers: [{ id: 'a', tracks: [tracks[2], tracks[2]] }] }), /Duplicate track ID/);
 });
 
 test('each track stays inside the object and its groups', () => {

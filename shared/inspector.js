@@ -63,6 +63,7 @@ export function inspector(options) {
   function reveal() {
     const item = model.items.get(selected);
     if (item) for (const parent of item.parents) expanded.add(parent);
+    if (track) expanded.add(selected);
     refresh();
     if (item) {
       const view = views.get(selected);
@@ -114,6 +115,7 @@ export function inspector(options) {
     for (const motion of tracks) {
       const el = element('div', 'row');
       el.dataset.owner = id;
+      el.dataset.trackId = motion.id;
       const choose = () => select(id, motion);
       const button = tool('track', name + ' / ' + motion.name, choose);
       button.textContent = motion.name;
@@ -126,7 +128,7 @@ export function inspector(options) {
     model = scene(data);
     selected = model.items.has(data.selected) ? data.selected : null;
     if (model.items.has(data.solo)) model.isolate(data.solo);
-    track = null;
+    track = model.items.get(selected)?.tracks.find(motion => motion.id === data.trackId) ?? null;
     clock?.destroy();
     clock = data.duration > 0 ? timeline(panel, data.duration, onSeek) : null;
     panel.classList.toggle('cs-timed', !!clock);
@@ -170,6 +172,7 @@ export function inspector(options) {
     get hidden() { return [...model.muted]; },
     get soloed() { return model.solo; },
     get selected() { return selected; },
+    get trackId() { return track?.id; },
     get commenting() { return controls.commenting; },
     visible: id => model.visible(id),
     time(t) {

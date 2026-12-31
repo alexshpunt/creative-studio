@@ -1,5 +1,7 @@
+import { hideLayers } from './stage.js';
+
 // The pin is a point in SVG units at one time, independent of the size of the window.
-export async function connect({ clip, time, playing, go, wheel, marked, open }) {
+export async function connect({ clip, time, playing, go, wheel, layersAtClick, marked, open }) {
   const here = new URLSearchParams(location.search).get('parts') === 'here';
   const { default: framePage } = await import(here ? '/studio/frame-page.js' : `${location.ancestorOrigins[0]}/common-ui/annotations/frame-page.js`);
   const inside = ({ x, y }) => x >= 0 && y >= 0 && x <= clip().width && y <= clip().height;
@@ -10,7 +12,7 @@ export async function connect({ clip, time, playing, go, wheel, marked, open }) 
       const { x, y } = new DOMPoint(left, top).matrixTransform(clip().root.getScreenCTM().inverse());
       if (!inside({ x, y })) return null;
       const name = `${time().toFixed(3)} s, x ${Math.round(x)}, y ${Math.round(y)}`;
-      return { x, y, time: time(), name, words: `${name} in the ${clip().width} × ${clip().height} animation` };
+      return { x, y, time: time(), layers: layersAtClick(), name, words: `${name} in the ${clip().width} × ${clip().height} animation` };
     },
     spotOf(place) {
       if (!clip() || playing() || time() !== place.time || !inside(place)) return null;
@@ -29,7 +31,11 @@ export async function connect({ clip, time, playing, go, wheel, marked, open }) 
       let svg;
       try {
         seek(place.time);
-        svg = new XMLSerializer().serializeToString(root);
+        // The serialized SVG has no viewer CSS and the user may have changed the view since the click.
+        const copy = root.cloneNode(true);
+        for (const node of copy.querySelectorAll('.cs-off')) node.classList.remove('cs-off');
+        hideLayers(copy, place.layers ?? {}, node => node.style.setProperty('display', 'none', 'important'));
+        svg = new XMLSerializer().serializeToString(copy);
       } finally {
         seek(time());
       }

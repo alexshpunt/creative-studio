@@ -1,5 +1,21 @@
 import { inspector } from '/shared/inspector.js';
 
+// The stage and a comment picture must hide the same paint, including unnamed siblings.
+export function hideLayers(root, { hidden = [], solo }, hide) {
+  if (!solo) {
+    for (const id of hidden) {
+      const node = root.getElementById(id);
+      if (node) hide(node);
+    }
+    return;
+  }
+  for (let node = root.getElementById(solo); node && node !== root; node = node.parentElement) {
+    for (const other of node.parentElement.children) {
+      if (other !== node && other instanceof SVGGraphicsElement && !other.matches('defs,symbol')) hide(other);
+    }
+  }
+}
+
 export function stage({ pause, seek, embedded, comment, changed }) {
   const view = document.getElementById('stage'), art = document.getElementById('art');
   const box = document.getElementById('box'), panel = document.getElementById('layers');
@@ -16,18 +32,10 @@ export function stage({ pause, seek, embedded, comment, changed }) {
     } : undefined,
   });
 
+  const layersAtClick = () => ({ hidden: ui.hidden, solo: ui.soloed });
   function visibility() {
-    for (const [id, node] of nodes) node.classList.toggle('cs-off', !ui.visible(id));
-    // A group can also contain unnamed paint. In solo hide that paint outside the chosen branch.
-    for (const node of art.querySelectorAll('.cs-other')) node.classList.remove('cs-other');
-    const chosen = nodes.get(ui.soloed);
-    for (let node = chosen; node && node !== art.firstChild; node = node.parentElement) {
-      for (const other of node.parentElement.children) {
-        if (other !== node && other instanceof SVGGraphicsElement && !other.matches('defs,symbol')) {
-          other.classList.add('cs-other');
-        }
-      }
-    }
+    for (const node of art.querySelectorAll('.cs-off')) node.classList.remove('cs-off');
+    hideLayers(art.firstChild, layersAtClick(), node => node.classList.add('cs-off'));
     highlight();
   }
   function highlight() {
@@ -94,7 +102,7 @@ export function stage({ pause, seek, embedded, comment, changed }) {
   };
   new ResizeObserver(() => { highlight(); changed(); }).observe(view);
   return {
-    wheel,
+    wheel, layersAtClick,
     show(t) { ui.time(t); highlight(); },
     load({ root, width, height, layers = [], duration }, same) {
       nodes.clear();
@@ -106,7 +114,7 @@ export function stage({ pause, seek, embedded, comment, changed }) {
       art.replaceChildren(root);
       art.style.setProperty('--ratio', width / height);
       panel.hidden = !layers.length;
-      const previous = same ? { selected: ui.selected, hidden: ui.hidden, solo: ui.soloed } : {};
+      const previous = same ? { selected: ui.selected, trackId: ui.trackId, ...layersAtClick() } : {};
       ui.load({ layers, duration, ...previous });
       if (!same) fit();
       visibility();
