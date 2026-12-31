@@ -2,7 +2,8 @@ import { listen } from '/shared/events.js';
 import { player, playIcon, speed, clock, markFrames } from '/shared/player.js';
 import { connect } from './annotations.js';
 
-const FRAME = 1 / 60;
+const FPS = 60;
+const frameTime = (seconds, step = 0) => (Math.round(seconds * FPS) + step) / FPS;
 const $ = (id) => document.getElementById(id);
 let clip, time = 0, rate = 1, playing = false, last, studio, opened, moments = [], version = 0;
 
@@ -45,13 +46,13 @@ player((value) => { rate = value; speed(rate); });
 speed(rate);
 play(false);
 $('play').onclick = () => { if (clip) play(!playing); };
-$('time').oninput = (e) => { if (clip) go(e.target.valueAsNumber * clip.duration); };
+$('time').oninput = (e) => { if (clip) go(e.target.valueAsNumber === 1 ? clip.duration : frameTime(e.target.valueAsNumber * clip.duration)); };
 addEventListener('keydown', (event) => {
   if (!clip || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === ' ') {
     if (!event.repeat) play(!playing);
   } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-    go(time + (event.key === 'ArrowLeft' ? -FRAME : FRAME));
+    go(frameTime(time, event.key === 'ArrowLeft' ? -1 : 1));
   } else if (event.code === 'BracketLeft' || event.code === 'BracketRight') {
     const next = event.code === 'BracketLeft' ? moments.findLast((t) => t < time) : moments.find((t) => t > time);
     if (next !== undefined) go(next);

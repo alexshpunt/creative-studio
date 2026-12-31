@@ -50,6 +50,9 @@ try {
       await pose(708, 45, -37, 128);
       const box = await slider.boundingBox();
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      assert.ok(Math.abs(Number(await slider.inputValue()) - 0.5) < 0.02);
+      // The midpoint can be between two physical pixels.
+      await slider.evaluate((input) => { input.value = 0.5; input.dispatchEvent(new Event('input')); });
       const middle = await frame();
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowLeft');
