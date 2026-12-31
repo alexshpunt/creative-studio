@@ -94,7 +94,16 @@ async function movesAndFrames(page) {
 
 async function hidesAndSolos(page) {
   const whole = await picture(page);
+  const guides = () => page.locator('#guides').evaluate(async canvas => {
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return canvas.toDataURL();
+  });
+  await page.keyboard.press('Escape');
+  const empty = await guides();
+  await row(page, LEG).locator('.cs-label').click();
+  assert.ok(await guides() !== empty, 'the selected leg has a box');
   await row(page, LEG).locator('.cs-eye').click();
+  assert.ok(await guides() === empty, 'the hidden leg has no box');
   assert.deepEqual(await drawn(page), [SEAT, OTHER]);
   const without = await picture(page);
   assert.ok(difference(whole, without) > SAME, 'a hidden leg is not in the picture');

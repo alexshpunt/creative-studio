@@ -81,6 +81,14 @@ try {
     assert.equal(await page.locator('#plane').getAttribute('transform'), pose);
     assert.equal(await page.locator('#near').isVisible(), false);
     assert.equal(await page.locator('.cs-chosen').getAttribute('data-id'), 'far');
+    await page.locator('.cs-row[data-id="plane"] .cs-toggle').click();
+    await page.locator('.cs-row[data-owner="plane"] .cs-track').last().click();
+    await writeFile(file, script.replace("name: 'Turn'", "name: 'Bank'"));
+    await page.locator('#sun[fill="#ff9662"]').waitFor();
+    const chosen = page.locator('.cs-chosen');
+    assert.equal(await chosen.getAttribute('data-owner'), 'plane');
+    assert.equal(await chosen.getAttribute('data-track-id'), 'turn');
+    assert.ok(await chosen.isVisible());
   }
   console.log('PASS', await page.title());
 } finally {

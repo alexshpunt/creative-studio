@@ -23,11 +23,20 @@ test('solo keeps ancestors and descendants, then restores hidden layers', () => 
   assert.deepEqual(visible(), ['sky', 'clouds', 'near', 'far']);
 });
 
+test('motion IDs belong to one layer and explicit IDs take precedence over names', () => {
+  const tracks = [{ name: 'Rise' }, { name: 'Rise' }, { id: 'Rise', name: 'Launch' }];
+  const { items } = scene({ layers: [{ id: 'a', tracks }, { id: 'b', tracks }] });
+  const ids = layer => items.get(layer).tracks.map(track => track.id);
+  assert.equal(new Set(ids('a')).size, 3);
+  assert.equal(ids('a').at(-1), 'Rise');
+  assert.deepEqual(ids('a'), ids('b'));
+});
+
 test('each track stays inside the object and its groups', () => {
   const { items } = scene({ layers, duration: 5 });
   const { start, end, tracks } = items.get('near');
   assert.deepEqual([start, end], [1, 4]);
-  assert.deepEqual(tracks, [{ name: 'Wind', start: 1, end: 2, keys: [1, 2] }]);
+  assert.deepEqual(tracks, [{ id: 'Wind', name: 'Wind', start: 1, end: 2, keys: [1, 2] }]);
   assert.equal(items.get('far').tracks.length, 0);
   assert.throws(() => scene({ layers: [...layers, { id: 'far' }] }), /far/);
 });

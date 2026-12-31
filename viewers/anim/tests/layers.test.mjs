@@ -36,7 +36,7 @@ test('the keys of a script are the keys of its tracks', () => {
 test('a motion in plain math has no track until the script names one', () => {
   const swing = keys([[0.2, 0], [0.9, 40]]), pose = (t) => ({ armL: { swing: swing(t) } });
   assert.deepEqual(flat(layersOf({ duration: 1, pose })).flatMap(({ tracks }) => tracks), []);
-  assert.deepEqual(find({ duration: 1, pose, tracks: [{ name: 'Swing', part: 'armL', keys: swing.times }] }, 'actor:hero/limb:armL').tracks, [{ name: 'Swing', start: 0.2, end: 0.9, keys: [0.2, 0.9] }]);
+  assert.deepEqual(find({ duration: 1, pose, tracks: [{ id: 'swing', name: 'Swing', part: 'armL', keys: swing.times }] }, 'actor:hero/limb:armL').tracks, [{ id: 'swing', name: 'Swing', start: 0.2, end: 0.9, keys: [0.2, 0.9] }]);
 });
 
 test('a flight and a contact are tracks', () => {

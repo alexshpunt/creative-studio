@@ -62,4 +62,34 @@ export async function check(page) {
   assert.equal(await shown('near'), true);
   await page.keyboard.press('Escape');
   assert.equal(await shown('near'), false);
+  await comments(page);
+}
+
+async function comments(page) {
+  const { origin } = new URL(page.url());
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await page.route('**/studio/frame-page.js', route => route.fulfill({ contentType: 'text/javascript', body: `
+    export default parts => {
+      window.parts = parts;
+      return { click(x, y) { window.place = parts.under(x, y); }, drawn() {}, ready() {} };
+    };` }));
+  await page.route('**/host', route => route.fulfill({ contentType: 'text/html',
+    body: '<iframe src="/?studio=ink&parts=here#flight" style="width:960px;height:600px"></iframe>' }));
+  await page.goto(origin + '/host');
+  const frame = page.frameLocator('iframe'), sky = frame.locator('#background');
+  await frame.locator('#time').press('Home');
+  await frame.locator('.cs-row[data-id="sun"] .cs-solo').click();
+  await frame.locator('.cs-comment').click();
+  await frame.locator('#sun').click();
+  await frame.locator('.cs-reset').click();
+  assert.ok(await sky.isVisible());
+  const alpha = await sky.evaluate(async () => {
+    const { picture, spot } = await window.parts.photo(window.place);
+    const ctx = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+    ctx.drawImage(picture, 0, 0);
+    const at = (x, y) => ctx.getImageData(x * picture.width, y * picture.height, 1, 1).data[3];
+    return [at(0.01, 0.01), at(spot.x, spot.y)];
+  });
+  assert.deepEqual(alpha, [0, 255], 'the comment shows the sun alone even after exit from solo');
+  assert.ok(await sky.isVisible());
 }

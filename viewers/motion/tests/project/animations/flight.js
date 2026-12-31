@@ -39,7 +39,7 @@ export default animation({
     path: { name: 'Route' }, trail: { name: 'Trail' },
     plane: { name: 'Plane', tracks: [
       { name: 'Follow path', keys: [0, 4] },
-      { name: 'Turn', keys: [0, 4] },
+      { id: 'turn', name: 'Turn', keys: [0, 4] },
     ] },
     wing: { name: 'Wing' }, fold: { name: 'Fold' },
   },
