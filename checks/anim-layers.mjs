@@ -79,12 +79,14 @@ export async function check(page) {
   assert.equal(await page.locator('.cs-mag').innerText(), '100%');
 
   // Solo shows one layer, and its end brings back what was hidden before, also after a step in time.
+  assert.equal(await slider.inputValue(), '0.5');
   const hidden = await picture();
   await press('actor:host', '.cs-solo');
   await seek(3.4);
   await seek(2);
   await press('actor:host', '.cs-solo');
   await page.keyboard.press('Escape');
+  assert.equal(await slider.inputValue(), '0.5');
   assert.ok(await picture() === hidden, 'leaving solo restores the frame after a seek');
   await page.locator('.cs-reset').click();
   assert.notEqual(await picture(), hidden);
@@ -92,7 +94,7 @@ export async function check(page) {
   // The lamp is there from second 1 to 3.
   await press('group:set', '.cs-toggle');
   await press('prop:lamp', '.cs-label');
-  for (const [at, isThere] of [[0.9, false], [1.1, true], [2.9, true], [3.1, false]]) {
+  for (const [at, isThere] of [[0.9, false], [1, true], [3, true], [3.1, false]]) {
     await seek(at);
     assert.equal(await chosen.isVisible(), isThere, `the lamp at ${at} s`);
   }

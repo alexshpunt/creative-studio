@@ -303,7 +303,13 @@ $('lens').onchange = (e) => { setLens(e.target.value); e.target.blur(); };
 $('environment').onclick = () => setOutside(!outside);
 $('record').onclick = () => (recording ? recording.abort() : record().catch(fail));
 $('play').onclick = () => setPlaying(!playing);
-$('time').oninput = (e) => { setPlaying(false); show(Number(e.target.value) * clip.duration * 0.99999); };
+// The last point of a loop would wrap to zero. All other times, including layer boundaries, are exact.
+function seek(time) {
+  if (!clip) return;
+  const end = clip.loop && time >= clip.duration;
+  go((clip.loop ? now - local() : 0) + (end ? Math.max(0, clip.duration - FRAME) : time));
+}
+$('time').oninput = (e) => { if (clip) seek(e.target.valueAsNumber * clip.duration); };
 addEventListener('keydown', (e) => {
   if (!clip || recording || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === ' ') setPlaying(!playing);
@@ -526,7 +532,7 @@ if (studio) controls.addEventListener('start', () => studio.turned());
 ui = inspector({
   panel: $('scene'), bar: document.querySelector('footer'),
   onVisibility: () => { if (clip) show(now); },
-  onSeek: (time) => { if (clip) go(clip.loop ? now - local() + Math.min(time, clip.duration * 0.99999) : time); },
+  onSeek: seek,
   onFit: () => { if (clip) frameSphere(bounds); },
   onFrame: (id) => { if (clip) frameLayer(id); },
   onZoom: (factor) => { if (clip) zoom(factor); },
