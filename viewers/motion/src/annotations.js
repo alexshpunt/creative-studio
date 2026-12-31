@@ -1,5 +1,5 @@
 // The pin is a point in SVG units at one time, independent of the size of the window.
-export async function connect({ clip, time, playing, go, marked, open }) {
+export async function connect({ clip, time, playing, go, wheel, marked, open }) {
   const here = new URLSearchParams(location.search).get('parts') === 'here';
   const { default: framePage } = await import(here ? '/studio/frame-page.js' : `${location.ancestorOrigins[0]}/common-ui/annotations/frame-page.js`);
   const inside = ({ x, y }) => x >= 0 && y >= 0 && x <= clip().width && y <= clip().height;
@@ -15,11 +15,13 @@ export async function connect({ clip, time, playing, go, marked, open }) {
     spotOf(place) {
       if (!clip() || playing() || time() !== place.time || !inside(place)) return null;
       const { x, y } = new DOMPoint(place.x, place.y).matrixTransform(clip().root.getScreenCTM());
+      const bounds = document.getElementById('stage').getBoundingClientRect();
+      if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return null;
       return { x, y, front: true, open: true };
     },
     look: (place) => go(place.time),
     bounds: () => null,
-    wheel() {},
+    wheel,
     async photo(place) {
       const { width, height, root, seek, duration } = clip();
       if (place.time > duration || !inside(place)) return null;

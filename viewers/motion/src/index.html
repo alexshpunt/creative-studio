@@ -8,14 +8,16 @@
 <link rel="stylesheet" href="/shared/player.css">
 <link rel="stylesheet" href="/src/viewer.css">
 <script src="/shared/look.js"></script>
+<link rel="stylesheet" href="/shared/inspector.css">
 <script type="importmap">
 { "imports": { "llm-motion": "/core/index.js" } }
 </script>
 </head>
 <body>
-<footer class="floating"></footer>
+<footer></footer>
+<section id="layers" aria-label="Layers and tracks"></section>
 <p id="error" class="failure" role="alert" hidden></p>
-<main id="stage"></main>
+<main id="stage"><div id="art"></div><div id="box" hidden></div></main>
 <script type="module" src="/src/viewer.js"></script>
 </body>
 </html>

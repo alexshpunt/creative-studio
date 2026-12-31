@@ -42,17 +42,23 @@ node <creative-studio>/viewers/3d/server.mjs
 
 It shows a changed script at once. `PORT` sets another port. The viewer listens only on this computer. To try it, run it in `viewers/3d/tests/project`: each engine has such a small example.
 
+Select an object in the picture or its name in **Layers**. The path shows its groups. Drag to move the view, use the wheel to zoom, **F** to frame the selection and **0** to fit the work. Use the eye (**V**) to hide a layer or the circle (**S**) to see it alone. **Escape** leaves solo and restores the previous visibility. These controls do not edit the work.
+
+In an animation, expand a row to see its parts and motions. A gray bar shows when a layer is present. Blue bars show motions and diamonds show known key times. Drag on any row to seek. In sound the same controls select, mute and solo real tracks. In an app use **Comment** to mark a place instead of selecting it.
+
 A work is code that runs on your computer. So open only projects that you trust, as with an agent.
 
 ## Show the viewer in an app
 
-An app can start the viewer and show its page in a frame, with its own look and with comments on a part or a moment. See `src/look.js` and `src/annotations.js` of an engine.
+An app can start the viewer and show its page in a frame, with its own look and with comments on a part or a moment. See `shared/look.js` and `src/annotations.js` of an engine.
 
 ## Work on the studio
 
 When a work needs a missing capability, follow [extend-creative-studio](skills/extend-creative-studio/SKILL.md). Add the operation once for all projects and deliver it with the work.
 
 - `viewers/` has the engines. Each one has the library that the works import (`core`, `kit`), the page that shows them (`src`) and the tools of the agent (`tools`).
+- `shared/inspector.js` and `shared/inspector.css` provide the tree, timeline and view tools. Pass the engine's layers to `load` and the current time to `time`. Omit the duration for a still work.
+- `CHROME=<browser> node checks/layers.mjs` checks the inspector in all five viewers. Pass engine names to check a subset.
 - `npm test` runs the unit tests. They need the Python packages above.
 - `checks/pictures.mjs` runs the tools that make pictures. `CHROME` names the browser.
 - `CHROME=<browser> node checks/motion.mjs` checks the [paper plane](viewers/motion/tests/project/animations/flight.js), the controls and a live edit.

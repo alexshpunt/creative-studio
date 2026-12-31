@@ -1,11 +1,12 @@
 import { listen } from '/shared/events.js';
 import { player, playIcon, speed, clock, markFrames } from '/shared/player.js';
+import { stage } from './stage.js';
 import { connect } from './annotations.js';
 
 const FPS = 60;
 const frameTime = (seconds, step = 0) => (Math.round(seconds * FPS) + step) / FPS;
 const $ = (id) => document.getElementById(id);
-let clip, time = 0, rate = 1, playing = false, last, studio, opened, moments = [], version = 0;
+let work, clip, time = 0, rate = 1, playing = false, last, studio, opened, moments = [], version = 0;
 
 function play(value) {
   playing = value;
@@ -23,6 +24,7 @@ function show(next) {
   try {
     clip.seek(time);
     clock(time, clip.duration);
+    view.show(time);
     if (opened && (playing || time !== opened.time)) studio.close();
     studio?.drawn();
   } catch (error) {
@@ -60,18 +62,17 @@ addEventListener('keydown', (event) => {
   event.preventDefault();
 });
 
-if (parent !== window && new URLSearchParams(location.search).has('studio')) {
+const embedded = parent !== window && new URLSearchParams(location.search).has('studio');
+const view = stage({
+  pause: () => play(false), seek: go, embedded,
+  comment: (x, y) => studio.click(x, y), changed: () => studio?.drawn(),
+});
+if (embedded) {
   studio = await connect({
-    clip: () => clip, time: () => time, playing: () => playing, go,
+    clip: () => clip, time: () => time, playing: () => playing, go, wheel: view.wheel,
     marked: (marks) => { moments = markFrames(marks, clip?.duration ?? 0, go); },
     open: (place) => { opened = place; },
   });
-  $('stage').onclick = (event) => {
-    if (!clip) return;
-    play(false);
-    studio.click(event.clientX, event.clientY);
-  };
-  addEventListener('resize', studio.drawn);
 }
 
 // A save can come while the previous script still loads. Only the last one may replace the stage.
@@ -88,7 +89,8 @@ async function load() {
     if (!(next?.root instanceof SVGSVGElement)) throw new Error('Export an animation as the default');
     const start = !clip || playing;
     clip = next;
-    $('stage').replaceChildren(clip.root);
+    view.load(clip, name === work);
+    work = name;
     $('error').hidden = true;
     document.title = name + ' · 2D Animation';
     play(false);
