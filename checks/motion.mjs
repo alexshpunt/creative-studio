@@ -89,6 +89,24 @@ try {
     assert.equal(await chosen.getAttribute('data-owner'), 'plane');
     assert.equal(await chosen.getAttribute('data-track-id'), 'turn');
     assert.ok(await chosen.isVisible());
+
+    // A work can use the same IDs as the viewer.
+    await writeFile(file, `import { animation } from 'llm-motion';
+      export default animation({ width: 300, height: 100, duration: 4, svg: \`
+        <rect id="time" width="40" height="40"/>
+        <rect id="box" x="100" width="40" height="40"/>
+        <rect id="art" x="200" width="40" height="40"/>
+      \` });`);
+    const rect = stage.locator('rect#box');
+    await rect.waitFor();
+    const bounds = await rect.boundingBox();
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    assert.deepEqual({
+      selected: await chosen.evaluateAll(rows => rows.map(row => row.dataset.id)),
+      width: await stage.locator('rect#time').evaluate(node => node.getBBox().width),
+    }, { selected: ['box'], width: 40 });
+    await stage.locator('svg').click({ position: { x: 5, y: 60 } });
+    assert.equal(await chosen.count(), 0);
   }
   console.log('PASS', await page.title());
 } finally {

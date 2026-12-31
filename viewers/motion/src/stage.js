@@ -86,7 +86,7 @@ export function stage({ pause, seek, embedded, comment, changed }) {
     if (e.button > 1 || !e.isPrimary) return;
     const sx = x, sy = y;
     let dragged = false, hit = e.target;
-    while (hit !== view && !nodes.has(hit.id)) hit = hit.parentElement;
+    while (hit !== view && nodes.get(hit.id) !== hit) hit = hit.parentElement;
     view.setPointerCapture(e.pointerId);
     view.onpointermove = p => {
       const dx = p.clientX - e.clientX, dy = p.clientY - e.clientY;
