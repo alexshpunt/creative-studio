@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { cornersOf } from './layers.js';
 
 // Comments of the app around this page on a model. The studio has the pins and the popup, and lies over this page.
 // Here is only what needs the model: what is under the pointer, where a place is on the screen now, the way back to it, and a picture.
@@ -13,8 +14,8 @@ function facing({ x, y, z }) {
   return sides.filter(([n]) => Math.abs(n) > 0.4).sort(([a], [b]) => Math.abs(b) - Math.abs(a)).map(([n, to, away]) => (n > 0 ? to : away)).slice(0, 2).join(' and ');
 }
 
-/** `place` and `goTo` read and set the camera, `render` draws at once, `marker` is the box of the selected part. Returns `click` and `drawn`, or null outside of the studio. */
-export function connect({ stage, place: look, goTo, render, refresh, marker }) {
+/** `place` and `goTo` read and set the camera, `render` draws at once. Returns `click` and `drawn`, or null outside of the studio. */
+export function connect({ stage, place: look, goTo, render, refresh }) {
   const origin = location.ancestorOrigins?.[0] ?? (document.referrer && new URL(document.referrer).origin);
   const isHere = new URLSearchParams(location.search).get('parts') === 'here'; // see look.js
   if (parent === window || !origin || !isHere && !LOCAL.includes(new URL(origin).hostname)) return null;
@@ -24,7 +25,8 @@ export function connect({ stage, place: look, goTo, render, refresh, marker }) {
   const canvas = stage.renderer.domElement, ray = new THREE.Raycaster();
   let marks = [], told = '', open = {}, checked = '', timer;
 
-  const objectOf = ({ part }) => (part ? stage.find(part.split(':')[0]) : stage.root);
+  /** A comment from before the layers has only the names of its part. */
+  const objectOf = ({ layer, part }) => stage.layers.object(layer) ?? (part ? stage.find(part.split(':')[0]) : stage.root);
   function matrixOf(object, copy) {
     if (copy === undefined || !object.isInstancedMesh || copy >= object.count) return object.matrixWorld.clone();
     const matrix = new THREE.Matrix4();
@@ -37,13 +39,12 @@ export function connect({ stage, place: look, goTo, render, refresh, marker }) {
   }
   function placeOf(hit) {
     if (!hit?.object) return null;
-    const part = hit.path, local = hit.point.clone().applyMatrix4(matrixOf(part ? stage.find(part.split(':')[0]) : stage.root, hit.copy).invert());
+    const { path: part, layer } = hit, local = hit.point.clone().applyMatrix4(matrixOf(objectOf({ layer, part }), hit.copy).invert());
     const name = part ? `${part}${hit.copy === undefined ? '' : ` #${hit.copy}`}` : 'part without a name';
     const words = `${name}, x ${round(hit.point.x)}, y ${round(hit.point.y)}, z ${round(hit.point.z)} m, faces ${facing(hit.normal)}`;
-    return { name, words, part, copy: hit.copy, local: local.toArray().map((n) => round(n, 5)), view: look() };
+    return { name, words, part, layer, copy: hit.copy, local: local.toArray().map((n) => round(n, 5)), view: look() };
   }
-  const under = (x, y) => (stage.root ? placeOf(stage.pick((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2)) : null);
-  const flat = (point) => { const { x, y, z } = point.clone().project(stage.camera); return { x: (x + 1) / 2, y: (1 - y) / 2, front: z < 1 }; };
+  const under = (x, y) => (stage.root ? placeOf(stage.pick(x, y)) : null);
   function covered(point) {
     const { camera, sphere, root } = stage, far = point.distanceTo(camera.position);
     ray.set(camera.position, point.clone().sub(camera.position).normalize());
@@ -51,11 +52,7 @@ export function connect({ stage, place: look, goTo, render, refresh, marker }) {
     return ray.intersectObject(root, true).length > 0;
   }
   function bounds() {
-    const { min, max } = stage.extent, xs = [], ys = [];
-    for (let i = 0; i < 8; i++) {
-      const { x, y } = flat(new THREE.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z));
-      xs.push(x * innerWidth); ys.push(y * innerHeight);
-    }
+    const spots = cornersOf(stage.extent).map((corner) => stage.spot(corner)), xs = spots.map(({ clientX }) => clientX), ys = spots.map(({ clientY }) => clientY);
     return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
   }
   /** After each picture. A ray through a heavy model takes long, so the places behind it are found when the camera stands still. */
@@ -65,8 +62,8 @@ export function connect({ stage, place: look, goTo, render, refresh, marker }) {
     for (const { id, place } of marks) {
       const point = pointOf(place);
       if (!point) { spots[id] = null; continue; }
-      const { x, y, front } = flat(point);
-      spots[id] = { x: round(x * innerWidth, 1), y: round(y * innerHeight, 1), front, open: open[id] ?? true };
+      const { clientX, clientY, front } = stage.spot(point);
+      spots[id] = { x: round(clientX, 1), y: round(clientY, 1), front, open: open[id] ?? true };
     }
     const text = JSON.stringify(spots);
     if (text === told) return;
@@ -78,14 +75,14 @@ export function connect({ stage, place: look, goTo, render, refresh, marker }) {
     clearTimeout(timer);
     timer = setTimeout(() => { open = Object.fromEntries(marks.map(({ id, place }) => { const point = pointOf(place); return [id, !point || !covered(point)]; })); drawn(); }, SETTLED);
   }
-  /** A picture from the side where the user saw the place, without the box of the selection: it can be on another part. The view of the user does not change. */
+  /** A picture from the side where the user saw the place. The view of the user does not change. */
   async function photo(place) {
-    const before = look(), selected = marker.visible, scale = Math.min(1, LONGEST / Math.max(canvas.width, canvas.height));
+    const before = look(), scale = Math.min(1, LONGEST / Math.max(canvas.width, canvas.height));
     const sheet = new OffscreenCanvas(Math.round(canvas.width * scale), Math.round(canvas.height * scale));
-    marker.visible = false; goTo(place.view); render();
+    goTo(place.view); render();
     sheet.getContext('2d').drawImage(canvas, 0, 0, sheet.width, sheet.height);
-    const point = pointOf(place), spot = point && flat(point);
-    marker.visible = selected; goTo(before); render(); refresh();
+    const point = pointOf(place), { x, y, front } = point ? stage.spot(point) : {}, spot = point && { x, y, front };
+    goTo(before); render(); refresh();
     return { picture: sheet.transferToImageBitmap(), spot };
   }
 

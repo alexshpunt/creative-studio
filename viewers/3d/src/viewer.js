@@ -2,8 +2,10 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clock } from 'llm-3d';
+import { inspector } from '/shared/inspector.js';
 import { connect } from './annotations.js';
-import { drawGuides } from './guides.js';
+import { drawBox, drawGuides } from './guides.js';
+import { cornersOf } from './layers.js';
 import { SIDES, compare, faceOf } from './reference.js';
 import { FOV, MODES, Stage } from './stage.js';
 import { listen } from './events.js';
@@ -16,6 +18,7 @@ const REFERENCES = ['off', 'behind', 'over'];
 const PADS = { Numpad1: ['front', 'back'], Numpad3: ['right', 'left'], Numpad7: ['top', 'bottom'] }; // with Ctrl the opposite side, as in Blender
 const TURNED = 1e-3; // radians: a camera that turned more than this left its flat view
 const CLICK = 4; // px: a longer way of the pointer is a drag
+const AROUND = 1.3; // the room around a part in its frame: some of its surroundings stay in the picture
 const REPORT = 400; // ms
 const RATE = 60, IDLE_RATE = 30; // frames per second of a moving scene, in front and behind other windows; a turn of the camera has no limit
 const BLINK = 700; // ms of the model, and then of the reference
@@ -30,13 +33,22 @@ await stage.init();
 const { camera } = stage;
 const controls = new OrbitControls(camera, $('stage'));
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, zoomToCursor: true });
-const marker = new THREE.Box3Helper(new THREE.Box3(), '#ff7a1a');
-marker.visible = false;
-stage.scene.add(marker);
+// Comments of the studio
+const studio = inStudio ? connect({ stage, place, goTo, refresh, render() { stage.renderer._nodes.nodeFrame.update(); stage.render(); } }) : null;
+controls.addEventListener('start', () => studio?.turned());
 
-let scenes = [], name = '', version = Date.now(), picked = null, stale = true, fps = null, counts = { triangles: 0, drawCalls: 0 };
+const ui = inspector({
+  panel: $('layers'), bar: document.querySelector('footer'),
+  onSelect: (id) => mark(id),
+  onVisibility(visible) { stage.layers.show(visible); weigh(); refresh(); },
+  onFit: fit, onFrame: frame, onZoom: zoom,
+  ...studio && { onComment: (enabled) => $('view').toggleAttribute('data-commenting', enabled) },
+});
+
+let scenes = [], name = '', shown = '', version = Date.now(), picked = null, spot = null, home = 1, percent = null, stale = true, fps = null, counts = { triangles: 0, drawCalls: 0 };
 const views = saved.views ?? {};
-const refresh = () => { stale = true; };
+const inspected = saved.inspected ?? {}; // by scene: the hidden layers, the one in solo and the selection
+function refresh() { stale = true; }
 const lens = { ...LENS, ...saved.lens, compared: null };
 stage.lens = lens;
 
@@ -57,10 +69,11 @@ async function open(wanted, { keepView = true } = {}) {
   for (const button of $('scenes').children) button.setAttribute('aria-current', button.dataset.scene === name);
   try {
     const { default: file } = await import(`/v${version}/scenes/${wanted}.js`);
+    keepLayers();
     await stage.show(file, version);
+    showLayers(wanted);
     showLens();
     weigh();
-    if (fresh || !picked) pick(null);
     if (fresh) goTo(views[name]);
     limit();
     $('error').hidden = true;
@@ -71,6 +84,17 @@ async function open(wanted, { keepView = true } = {}) {
   }
   document.title = `${name} · llm-3d`;
   refresh();
+}
+function keepLayers() {
+  if (shown) inspected[shown] = { hidden: ui.hidden, solo: ui.soloed, selected: ui.selected };
+}
+/** A changed script keeps what is hidden and selected, as far as it still has these layers. */
+function showLayers(scene) {
+  const same = scene === shown;
+  shown = scene;
+  ui.load({ layers: stage.layers.tree, ...inspected[scene] });
+  stage.layers.show(ui.visible);
+  if (!same || (picked?.layer ?? null) !== ui.selected) mark(ui.selected);
 }
 async function list() {
   scenes = await (await fetch('/scenes')).json();
@@ -84,11 +108,13 @@ async function list() {
 
 // Camera
 
-const place = () => ({ from: camera.position.toArray(), to: controls.target.toArray(), view: stage.view });
+function place() { return { from: camera.position.toArray(), to: controls.target.toArray(), view: stage.view }; }
 function limit() { // a flat view looks from very far away
-  controls.minDistance = stage.view ? 0 : stage.sphere.radius * 0.1;
+  controls.minDistance = stage.view ? 0 : stage.sphere.radius * 0.02;
   controls.maxDistance = stage.view ? Infinity : stage.sphere.radius * 12;
 }
+/** Half of the height that the picture shows at the target. It is the same for a flat view and for a free one. */
+const reach = () => camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 function settle() { // the last turn of the mouse must not turn the new view
   controls.enableDamping = false;
   controls.update();
@@ -102,10 +128,11 @@ function setView(side) {
     controls.target.copy(stage.extent.getCenter(new THREE.Vector3()));
     limit();
     controls.update();
+    home = reach();
     showView();
     weigh();
     refresh();
-  } else goTo(stage.file.camera ?? {});
+  } else goTo();
 }
 function showView() {
   for (const button of $('views').querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.view === (stage.view ?? 'free'));
@@ -118,23 +145,69 @@ controls.addEventListener('change', () => {
   showView();
   weigh();
 });
+/** Opens a view, or the first view of the scene. */
 function goTo(view) {
   stage.view = view?.view ?? null;
   camera.fov = stage.file.camera?.fov ?? FOV;
   limit();
-  if (stage.view) stage.face(stage.view);
+  toStart();
+  home = reach();
+  if (view) aim(view);
   showView();
-  const { from, to } = view ?? stage.file.camera ?? {};
-  if (from) {
-    controls.target.fromArray(to ?? stage.sphere.center.toArray());
-    stage.aim(new THREE.Vector3(...from), controls.target);
-  } else {
-    stage.frame(FROM);
-    controls.target.copy(stage.sphere.center);
-  }
   controls.update();
   weigh();
   refresh();
+}
+
+function aim({ from, to }) {
+  controls.target.fromArray(to ?? stage.sphere.center.toArray());
+  stage.aim(new THREE.Vector3(...from), controls.target);
+}
+/** The view that has 100 % in the bar. */
+function toStart() {
+  if (stage.view) {
+    stage.face(stage.view);
+    stage.extent.getCenter(controls.target);
+  } else if (stage.file.camera?.from) aim(stage.file.camera);
+  else {
+    stage.frame(FROM);
+    controls.target.copy(stage.sphere.center);
+  }
+}
+/** Goes back to the first view of what is open: the scene, a flat view or a region. */
+function fit() {
+  if (!stage.root) return;
+  delete views[name];
+  settle();
+  const side = stage.view;
+  stage.view = null;
+  if (side) setView(side);
+  else if (stage.region) setRegion(stage.region);
+  else goTo();
+}
+/** Moves the camera to a layer and does not turn it. */
+function frame(id) {
+  if (!id) return fit();
+  settle();
+  const box = new THREE.Box3().setFromPoints(stage.layers.corners(id));
+  if (stage.view) stage.face(stage.view, box, AROUND);
+  else stage.frame(camera.position.clone().sub(controls.target).toArray(), box, AROUND);
+  box.getCenter(controls.target);
+  controls.update();
+  refresh();
+}
+function zoom(factor) {
+  if (!stage.root) return;
+  settle();
+  camera.position.sub(controls.target).divideScalar(factor).add(controls.target);
+  controls.update();
+  refresh();
+}
+function showZoom() {
+  const now = Math.round((home / reach()) * 100);
+  if (now === percent) return;
+  percent = now;
+  ui.zoom(percent);
 }
 
 // What helps to compare the model with its reference. The agent switches the same things with the options of tools/shot.mjs.
@@ -185,6 +258,7 @@ function setRegion(region) {
   stage.extent.getCenter(controls.target);
   limit();
   controls.update();
+  home = reach();
 }
 /** Shows the model and the reference in turns, so a difference jumps to the eye. */
 setInterval(() => {
@@ -231,44 +305,49 @@ $('blink').addEventListener('change', () => setBlink($('blink').checked));
 
 const guides = $('guides').getContext('2d');
 function drawLens() {
-  const ratio = Math.min(devicePixelRatio, 2), [wide, high] = [innerWidth * ratio, innerHeight * ratio].map(Math.round);
+  const { clientWidth: width, clientHeight: height } = $('view'), ratio = Math.min(devicePixelRatio, 2), [wide, high] = [width * ratio, height * ratio].map(Math.round);
   if ($('guides').width !== wide || $('guides').height !== high) Object.assign($('guides'), { width: wide, height: high });
   guides.setTransform(ratio, 0, 0, ratio, 0, 0);
-  drawGuides(guides, stage, lens, innerWidth, innerHeight, { left: 208, right: 0, top: 0, bottom: 64 });
+  drawGuides(guides, stage, lens, width, height, { left: inStudio ? 0 : 208, right: 0, top: 0, bottom: 0 }); // the list of scenes is at the left
+  const corners = spot ? cornersOf(new THREE.Box3().setFromCenterAndSize(spot, new THREE.Vector3().setScalar(stage.sphere.radius * 0.01))) : picked && stage.layers.corners(picked.layer);
+  if (corners) drawBox(guides, corners, camera, width, height);
 }
 
-// A click names a part, so the user can say "this one". In a flat view a click beside the model names the place on the reference.
+// A click selects the layer of a part, so the user can say "this one". In a flat view a click beside the model names the place on the reference.
 
 function pick(hit) {
-  picked = hit && { part: hit.path, copy: hit.copy, point: hit.point.toArray().map((n) => Number(n.toFixed(4))) };
-  marker.visible = Boolean(hit);
-  if (hit?.object) marker.box.setFromObject(hit.object, true);
-  else if (hit) marker.box.setFromCenterAndSize(hit.point, new THREE.Vector3().setScalar(stage.sphere.radius * 0.01));
-  $('picked').textContent = hit && !hit.object ? `${hit.path} · ${'xyz'.split('').filter((axis) => !SIDES[stage.view].from[axis]).map((axis) => `${axis} ${hit.point[axis].toFixed(3)}`).join(', ')} m` : hit ? `${hit.path || 'part without a name'}${hit.copy === undefined ? '' : ` #${hit.copy}`}` : 'Click a part to name it';
-  $('picked').toggleAttribute('data-empty', !hit);
+  const layer = hit?.layer ?? null;
+  ui.select(layer);
+  mark(layer, hit);
+}
+/** Shows what is selected. The bar has the path of the layer, and here is what a click knows more: the submesh, the copy or the place. */
+function mark(layer, hit = null) {
+  spot = hit && !layer ? hit.point : null;
+  picked = !layer && !hit ? null : {
+    layer, part: hit?.path ?? stage.layers.path(layer), copy: hit?.copy, point: hit?.point.toArray().map((n) => Number(n.toFixed(4))),
+  };
+  $('picked').textContent = spot ? describeSpot(hit) : [hit?.tag, hit?.copy !== undefined && `#${hit.copy}`].filter(Boolean).join(' ');
   refresh();
 }
-function spotOnFace(x, y) {
+function describeSpot({ path, point }) {
+  const { from } = SIDES[stage.view] ?? {}, axes = ['x', 'y', 'z'].filter((axis) => !from?.[axis]);
+  return `${path || 'part without a name'} · ${axes.map((axis) => `${axis} ${point[axis].toFixed(3)}`).join(', ')} m`;
+}
+function spotOnFace(clientX, clientY) {
   if (!stage.view) return null;
-  const { from } = SIDES[stage.view], ray = new THREE.Raycaster(), { center } = faceOf(stage.extent, stage.view);
-  ray.setFromCamera(new THREE.Vector2(x, y), camera);
-  const point = ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(from, center), new THREE.Vector3());
+  const { from } = SIDES[stage.view], { center } = faceOf(stage.extent, stage.view);
+  const point = stage.ray(clientX, clientY).ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(from, center), new THREE.Vector3());
   return point && { path: `${stage.view} view`, point };
 }
 let pressed = null;
 $('stage').addEventListener('pointerdown', (event) => { pressed = [event.clientX, event.clientY]; });
 $('stage').addEventListener('pointerup', (event) => {
-  if (!pressed || !stage.root || Math.hypot(event.clientX - pressed[0], event.clientY - pressed[1]) > CLICK) return;
-  const [x, y] = [(event.clientX / innerWidth) * 2 - 1, 1 - (event.clientY / innerHeight) * 2];
-  const hit = stage.pick(x, y) ?? spotOnFace(x, y);
+  if (event.button !== 0 || !pressed || !stage.root || Math.hypot(event.clientX - pressed[0], event.clientY - pressed[1]) > CLICK) return;
+  const hit = stage.pick(event.clientX, event.clientY) ?? spotOnFace(event.clientX, event.clientY);
+  if (ui.commenting) return studio.click(hit);
   pick(hit);
-  studio?.click(hit);
+  studio?.click(null); // the app closes an open comment
 });
-
-// Comments of the studio
-
-const studio = inStudio ? connect({ stage, place, goTo, refresh, marker, render() { stage.renderer._nodes.nodeFrame.update(); stage.render(); } }) : null;
-controls.addEventListener('start', () => studio?.turned());
 
 // Shading
 
@@ -283,6 +362,7 @@ for (const [i, mode] of MODES.entries()) {
   $('modes').append(button);
 }
 addEventListener('keydown', (event) => {
+  if (event.defaultPrevented) return; // the inspector took it
   if (PADS[event.code]) setView(PADS[event.code][Number(event.ctrlKey)]);
   else if (event.ctrlKey || event.metaKey || event.altKey) return;
   else if (event.code === 'KeyR') setReference(REFERENCES[(REFERENCES.indexOf(lens.reference) + 1) % REFERENCES.length]);
@@ -291,17 +371,19 @@ addEventListener('keydown', (event) => {
   else if (event.code === 'KeyG') setLens({ grid: !lens.grid });
   else if (event.code === 'KeyP') setLens({ proportions: !lens.proportions });
   else if (MODES[event.key - 1]) setMode(MODES[event.key - 1]);
-  else if (event.key === 'Escape') pick(null);
-  else if (event.code === 'KeyF') { delete views[name]; const side = stage.view; stage.view = null; side ? setView(side) : goTo(); }
+  else if (event.code === 'KeyF') fit(); // with a selection, the inspector frames it
+  else if (event.key === 'Escape' && spot) mark(null);
   else return;
   event.preventDefault();
 });
 
 function resize() {
-  stage.size(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
+  const { clientWidth: width, clientHeight: height } = $('view');
+  if (!width || !height) return; // the app hides the page
+  stage.size(width, height, Math.min(devicePixelRatio, 2));
   refresh();
 }
-addEventListener('resize', resize);
+new ResizeObserver(resize).observe($('view'));
 controls.addEventListener('change', refresh);
 
 // Pictures for the agent, see tools/shot.mjs: one cell for each view and moment.
@@ -365,7 +447,8 @@ addEventListener('hashchange', () => {
 
 function remember() {
   if (name && stage.file) views[name] = place();
-  sessionStorage.setItem('view', JSON.stringify({ name, mode: stage.mode, views, lens: { ...lens, compared: null } }));
+  keepLayers();
+  sessionStorage.setItem('view', JSON.stringify({ name, mode: stage.mode, views, inspected, lens: { ...lens, compared: null } }));
 }
 if (!headless) {
   const events = listen();
@@ -385,7 +468,7 @@ if (!headless) {
   };
   let reported = '';
   setInterval(() => {
-    const state = JSON.stringify({ scene: name, mode: stage.mode, ...place(), fov: camera.fov, size: [innerWidth, innerHeight], lens: { ...lens, compared: lens.compared?.result ?? null }, picked, time: Number(clock.value.toFixed(2)), gpu: { ...stage.gpu, fps }, error: $('error').hidden ? null : $('error').textContent });
+    const state = JSON.stringify({ scene: name, mode: stage.mode, ...place(), fov: camera.fov, size: [$('view').clientWidth, $('view').clientHeight], lens: { ...lens, compared: lens.compared?.result ?? null }, picked, hidden: ui.hidden, solo: ui.soloed, time: Number(clock.value.toFixed(2)), gpu: { ...stage.gpu, fps }, error: $('error').hidden ? null : $('error').textContent });
     if (state === reported) return;
     reported = state;
     fetch('/state', { method: 'POST', body: state }).catch(() => {}); // a lost server comes back through /events
@@ -394,7 +477,9 @@ if (!headless) {
 
 resize();
 setMode(MODES.includes(saved.mode) ? saved.mode : 'material');
-pick(null);
+const wide = matchMedia('(min-width: 721px)'), openLens = () => { $('lens').open = wide.matches; }; // a narrow window has no room for it
+wide.addEventListener('change', openLens);
+openLens();
 await list();
 const first = [decodeURIComponent(location.hash.slice(1)), saved.name].find((scene) => scenes.includes(scene)) ?? scenes[0];
 if (first && (!headless || inStudio)) await load(first);
@@ -421,6 +506,7 @@ if (!headless || inStudio) {
     }
     stage.render();
     studio?.drawn();
+    showZoom();
     counts = { ...stage.renderer.info.render };
     drawLens();
     frames += 1;
@@ -431,6 +517,7 @@ function describe() {
   if (!stage.root) return;
   const { triangles, drawCalls } = counts, { api, card } = stage.gpu;
   $('stats').textContent = [stage.box.isEmpty() ? 'no model yet' : sizeOf(stage.box), stage.reference && `reference ${sizeOf(stage.reference.box)}`, `${triangles.toLocaleString('en')} triangles`, `${drawCalls} draws`, `${api}, ${card}`, fps && `${fps} fps`].filter(Boolean).join(' · ');
+  $('stats').title = $('stats').textContent; // a narrow bar cuts it
 }
 function sizeOf(box) {
   const { x, y, z } = box.getSize(new THREE.Vector3());

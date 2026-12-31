@@ -5,6 +5,7 @@ import { SIDES, faceOf, stepOf } from './reference.js';
 
 const BOX = '#d9480f', MARK = '#0b7285', EDGE = 12; // px from the edge of the picture to a number
 const EIGHTHS = 8;
+const SELECTED = [['#000a', 3], ['#5fffee', 1.5]]; // a dark edge, so the line shows on light things too
 
 /** Draws into a 2D canvas of width × height. `lens.compared` is the last comparison. */
 export function drawGuides(paint, stage, lens, width, height, inset = { left: 0, right: 0, top: 0, bottom: 0 }) {
@@ -106,6 +107,21 @@ export function drawGuides(paint, stage, lens, width, height, inset = { left: 0,
     paint.fillStyle = color;
     paint.fillText(text, x, y + 0.5);
   }
+}
+
+/** The box of the selection, over everything, because the part can be inside another one. `corners` are in the order of cornersOf(). */
+export function drawBox(paint, corners, camera, width, height) {
+  const seen = corners.map((corner) => corner.clone().applyMatrix4(camera.matrixWorldInverse)), near = -camera.near;
+  const spot = (point) => { const { x, y } = point.clone().applyMatrix4(camera.projectionMatrix); return [(x + 1) / 2 * width, (1 - y) / 2 * height]; };
+  paint.beginPath();
+  for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) {
+    if (i & bit) continue;
+    const [far, close] = [seen[i], seen[i | bit]].sort((a, b) => a.z - b.z);
+    if (far.z > near) continue; // behind the eye
+    paint.moveTo(...spot(far));
+    paint.lineTo(...spot(close.z > near ? far.clone().lerp(close, (near - far.z) / (close.z - far.z)) : close));
+  }
+  for (const [color, wide] of SELECTED) Object.assign(paint, { strokeStyle: color, lineWidth: wide }).stroke();
 }
 
 const axisOf = (axis) => (axis.x ? 'x' : axis.y ? 'y' : 'z');

@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/src/viewer.css">
 <script src="/src/look.js"></script>
+<link rel="stylesheet" href="/shared/inspector.css">
 <script type="importmap">
 { "imports": {
   "llm-3d": "/core/index.js", "llm-3d/kit": "/kit/index.js",
@@ -17,7 +18,8 @@
 </script>
 </head>
 <body>
-<canvas id="stage"></canvas>
+<main id="view">
+<canvas id="stage" title="Click to select a part, drag to turn, drag with the right button to move, wheel to zoom"></canvas>
 <canvas id="guides" aria-hidden="true"></canvas>
 <nav id="scenes" class="floating" aria-label="Scenes"></nav>
 <div id="modes" class="floating button-plate" role="group" aria-label="Shading"></div>
@@ -37,7 +39,9 @@
   <label class="check" title="Proportions (P)"><input id="proportions" type="checkbox"> Proportions</label>
 </details>
 <p id="error" class="failure" role="alert" hidden></p>
-<footer class="floating"><output id="picked"></output><span id="stats"></span></footer>
+</main>
+<aside id="layers" aria-label="Layers"></aside>
+<footer><output id="picked"></output><span id="stats"></span></footer>
 <script type="module" src="/src/viewer.js"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { EYE, openPage } from './eye.mjs';
-import { engine, project } from './project.mjs';
+import { engine, project, studio } from './project.mjs';
 
 const ENGINE = ['core', 'kit', 'src', 'tools', 'server.mjs', 'package.json', 'package-lock.json'], PROJECT = ['scenes', 'assets', 'package.json'];
 const text = (value) => ({ type: 'string', default: value }), flag = { type: 'boolean', default: false };
@@ -54,7 +54,8 @@ async function here() {
 }
 /** The age of the code that the page has loaded. A scene is read again for each picture, the library is not. */
 function stamp() {
-  const files = ['core', 'kit', 'src'].flatMap((dir) => readdirSync(join(engine, dir), { recursive: true }).map((file) => join(engine, dir, file)));
+  const folders = [...['core', 'kit', 'src'].map((dir) => join(engine, dir)), join(studio, 'shared')];
+  const files = folders.flatMap((folder) => readdirSync(folder, { recursive: true }).map((file) => join(folder, file)));
   return Math.max(...files.map((file) => Math.floor(statSync(file).mtimeMs / 1000)));
 }
 
@@ -66,6 +67,7 @@ function elsewhere({ host, dir, env = {}, start }) {
   ssh(`mkdir -p ${dir}/engine`);
   send(project, PROJECT, dir);
   send(engine, ENGINE, `${dir}/engine`);
+  send(studio, ['shared'], `${dir}/engine`);
   const quote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
   const set = Object.entries(env).map(([key, value]) => `${key}=${quote(value)}`).join(' ');
   if (start) ssh(`curl -sf -m 1 -o /dev/null localhost:${EYE}/json/version || (cd ${dir} && ${start})`);

@@ -6,6 +6,7 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ssao } from 'three/addons/tsl/display/SSAONode.js';
+import { Layers } from './layers.js';
 import { Room, SIDES, faceOf, openReference } from './reference.js';
 
 // `dome` lights from everywhere, `boxes` are soft lamps that metal and glass reflect, `sun` gives the shadow.
@@ -80,6 +81,7 @@ export class Stage {
 
     this.dispose();
     [this.file, this.root, this.box, this.whole] = [file, root, box, reference];
+    this.layers = new Layers(root);
     this.sphere = (reference ? box.clone().union(reference.box) : box).getBoundingSphere(new THREE.Sphere());
     const opened = [[null, reference ?? { box, images: {} }], ...Object.entries(reference?.regions ?? {})];
     this.rooms = new Map(opened.map(([name, { box: space, images }]) => [name, new Room(space, images, file.light === 'dark')]));
@@ -227,7 +229,10 @@ export class Stage {
       this.leftover = null;
       return;
     }
-    if (mode === 'wire') this.wire ??= wiresOf(this.root);
+    if (mode === 'wire') {
+      this.wire ??= wiresOf(this.root);
+      for (const lines of this.wire.children) lines.layers.mask = lines.userData.of.layers.mask;
+    }
     scene.overrideMaterial = this.overrides[mode];
     this.floor.visible &&= mode === 'clay';
     this.renderer.render(scene, camera);
@@ -262,17 +267,30 @@ export class Stage {
     return shape;
   }
 
-  /** The named part under a point of the picture (-1 to 1), and the place of the hit. */
-  pick(x, y) {
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
-    const [hit] = ray.intersectObject(this.root, true);
-    return hit && { object: hit.object, path: [pathOf(hit.object, this.root), hit.object.userData.tags?.[hit.face.materialIndex]].filter(Boolean).join(':'), copy: hit.instanceId, point: hit.point, normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
+  /** The ray from the eye through a point of the page. */
+  ray(clientX, clientY) {
+    const { left, top, width, height } = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), this.camera);
+    return ray;
+  }
+  /** Where a place of the world is in the picture, from 0 to 1, and on the page. `front` is false when the picture does not show it. */
+  spot(point) {
+    const { left, top, width, height } = this.renderer.domElement.getBoundingClientRect(), flat = point.clone().project(this.camera);
+    const [x, y] = [(flat.x + 1) / 2, (1 - flat.y) / 2], inside = x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    return { x, y, clientX: left + x * width, clientY: top + y * height, front: flat.z < 1 && inside };
   }
 
-  /** The part with this name or path. */
+  /** The part under a point of the page, its layer, and the place of the hit. */
+  pick(clientX, clientY) {
+    const [hit] = this.ray(clientX, clientY).intersectObject(this.root, true);
+    if (!hit) return null;
+    const layer = this.layers.of(hit.object), path = layer ? this.layers.path(layer) : pathOf(hit.object, this.root);
+    return { object: hit.object, layer, tag: hit.object.userData.tags?.[hit.face?.materialIndex], path: [path, hit.object.userData.tags?.[hit.face?.materialIndex]].filter(Boolean).join(':'), copy: hit.instanceId, point: hit.point, normal: (hit.face?.normal ?? hit.object.up).clone().transformDirection(hit.object.matrixWorld) };
+  }
+
+  /** The part with this name, path or layer ID. */
   find(wanted) {
-    let found = null;
+    let found = this.layers.object(wanted) ?? null;
     this.root.traverse((object) => { if (!found && object.name && (object.name === wanted || pathOf(object, this.root) === wanted)) found = object; });
     if (!found) throw new Error(`No part has the name "${wanted}"`);
     return found;
@@ -289,6 +307,7 @@ function wiresOf(root) {
     for (const [kind, points] of Object.entries(quads ?? { main: whole.attributes.position.array })) {
       if (!points.length) continue;
       const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)), paints[kind]);
+      lines.userData.of = object;
       lines.matrixAutoUpdate = false;
       lines.matrix.copy(object.matrixWorld);
       scene.add(lines);

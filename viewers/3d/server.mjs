@@ -3,7 +3,7 @@ import { watch } from 'node:fs';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { engine, homeOf, project } from './tools/project.mjs';
+import { engine, homeOf, project, studio } from './tools/project.mjs';
 
 const port = Number(process.env.PORT ?? 41795);
 const TYPES = {
@@ -11,6 +11,7 @@ const TYPES = {
   '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.hdr': 'application/octet-stream', '.glb': 'model/gltf-binary',
 };
 const OPEN = {
+  '/shared/': studio,
   '/core/': engine, '/kit/': engine, '/src/': engine, '/node_modules/three/': homeOf('three'), '/node_modules/manifold-3d/': homeOf('manifold-3d'),
   '/scenes/': project, '/assets/': project,
 };
@@ -23,7 +24,7 @@ let state = '{}';
 const send = (event) => clients.forEach((client) => client.write(`data: ${JSON.stringify(event)}\n\n`));
 const pending = new Map();
 await mkdir(join(project, 'assets'), { recursive: true }); // a project without pictures has none, and the watcher needs it
-for (const [dir, home] of Object.entries({ core: engine, kit: engine, src: engine, scenes: project, assets: project })) {
+for (const [dir, home] of Object.entries({ shared: studio, core: engine, kit: engine, src: engine, scenes: project, assets: project })) {
   watch(join(home, dir), { recursive: true }, (_, file) => {
     if (!file || !TYPES[extname(file)]) return;
     const path = `${dir}/${file}`;

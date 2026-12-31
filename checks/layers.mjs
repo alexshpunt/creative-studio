@@ -26,6 +26,7 @@ try {
       cwd, env: { ...process.env, PORT: 0 }, stdio: ['ignore', 'pipe', 'inherit'],
     });
     const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+    page.setDefaultTimeout(60000);
     const errors = [];
     page.on('pageerror', error => { console.error(error); errors.push(error.message); });
     try {

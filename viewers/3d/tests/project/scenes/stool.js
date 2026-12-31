@@ -9,5 +9,5 @@ function leg(i) {
 }
 
 export default {
-  build: () => group({ name: 'stool' }, part(cylinder(0.16, SEAT), wood({ seed: 4, color: '#a0734a' }), { name: 'seat', at: [0, HEIGHT - SEAT, 0] }), ...[0, 1, 2].map(leg)),
+  build: () => group({ name: 'stool' }, part(cylinder(0.16, SEAT), wood({ seed: 4, color: '#a0734a' }), { name: 'seat', at: [0, HEIGHT - SEAT, 0] }), group({ name: 'legs' }, ...[0, 1, 2].map(leg))),
 };

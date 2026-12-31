@@ -1,11 +1,13 @@
 // The two folders that a tool works with: the engine, which is this repository, and the project, which has the works.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { findPackageJSON, registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const KIND = '3d';
 export const engine = join(import.meta.dirname, '..');
+/** The folder with `shared/`, which all viewers use. A copy of the engine on another machine has its own, see shot.mjs. */
+export const studio = existsSync(join(engine, 'shared')) ? engine : join(engine, '../..');
 /** The nearest folder, from the current one upwards, whose package.json has `"creativeStudio": { "kind": "3d" }`. */
 export const project = projectOf(process.cwd());
 

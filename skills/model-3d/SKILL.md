@@ -83,9 +83,23 @@ export default {
 
 - Metres and degrees. Y is up, +Z is the front, the floor is y = 0. Use real sizes: patterns, bevels and light depend on them.
 - `build` returns any Object3D of Three.js, so everything of Three.js works: own geometries, lights, instances. Import it from `three/webgpu`, `three/tsl` and `three/addons/…`, never a second copy.
-- Name every part. The user sees the name on a click, `check` and `--focus` use it.
+- Name every part and every group: the names are the layers of the viewer, see [Layers](#layers). `check` and `--focus` use them too.
 - The result must be the same in every run: `random(seed)`, never `Math.random`; `clock`, never `time` of TSL or `Date`.
 - A scene can import other files by a relative path, except its own library functions: those come from `llm-3d` and `llm-3d/kit`.
+
+### Layers
+
+The viewer shows the parts and groups of a scene as a tree. The user selects a part in the picture or in the tree, hides it, shows it alone or moves the camera to it. The tree comes from the names in the script, so build it for the user:
+
+```js
+build: () => group({ name: 'stool' }, seat(), group({ name: 'legs' }, ...[0, 1, 2].map(leg))), // stool/seat, stool/legs/leg 1, …
+```
+
+- Put what belongs together into a `group` with a name: the legs, the lid with its knob. The user can then hide or examine it as one thing. A group without a name has no row.
+- The path of names is the ID of a layer. Give the parts of one group different names, and keep a name when you change its part: the viewer then keeps what is hidden and selected, and a comment stays on its part. A second part with the same name gets `~2`, such as `stool/leg~2`, and this number can go to another part when the order changes.
+- `copies` is one layer. Use `part` for each copy that the user must select or hide alone.
+- A model has no timeline, also when `update` moves it. If the motion is the work, make it with [animate-character](../animate-character/SKILL.md) or [animate-2d](../animate-2d/SKILL.md).
+- Do not hide a part in the script because the user hid it in the viewer. The viewer changes only what it shows. `/state` has the selected layer (`picked`), the hidden ones (`hidden`) and the one that shows alone (`solo`).
 
 ## Library: `ENGINE/core/`
 
