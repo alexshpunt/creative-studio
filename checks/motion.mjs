@@ -17,7 +17,14 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME });
   const page = await browser.newPage();
   page.on('pageerror', console.error);
-  await page.goto(String(address).trim());
+  const url = String(address).trim();
+  if (sample) {
+    await page.goto(url + '#missing');
+    await page.locator('#error').waitFor();
+    assert.ok(await page.locator('.cs-frame').isDisabled(), 'no selection to frame before the first load');
+    assert.ok(await page.locator('.cs-reset').isHidden(), 'nothing to restore before the first load');
+  }
+  await page.goto(url);
   await page.locator('#stage svg').first().waitFor();
   await page.keyboard.press('Space');
   const slider = page.locator('#time'), stage = page.locator('#stage');

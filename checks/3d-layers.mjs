@@ -105,6 +105,11 @@ async function hidesAndSolos(page) {
   await row(page, LEG).locator('.cs-eye').click();
   assert.ok(await guides() === empty, 'the hidden leg has no box');
   assert.deepEqual(await drawn(page), [SEAT, OTHER]);
+  assert.ok(await page.locator('.cs-frame').isDisabled());
+  const position = () => page.evaluate(() => stage.camera.position.toArray());
+  const before = await position();
+  await page.keyboard.press('f');
+  assert.ok(difference(before, await position()) < 1e-6, 'F leaves the camera in place for a hidden layer');
   const without = await picture(page);
   assert.ok(difference(whole, without) > SAME, 'a hidden leg is not in the picture');
   await page.mouse.click(...await middle(page, LEG));
