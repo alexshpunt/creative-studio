@@ -5,6 +5,8 @@ description: Use when you make or change music or a sound effect.
 
 # Sounds as scripts
 
+If the work needs a capability that the studio lacks, follow [extend-creative-studio](../extend-creative-studio/SKILL.md) without waiting for a separate request.
+
 How to make music and sound effects for Creative Studio. Every sound is a script. The user listens and says what is wrong, you edit the script, and the viewer plays the new version.
 
 **Make also a small or simple sound this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.

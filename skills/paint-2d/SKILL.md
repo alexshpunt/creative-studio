@@ -5,6 +5,8 @@ description: Use when you paint or change a 2D picture, an illustration or a bac
 
 # Pictures as scripts
 
+If the work needs a capability that the studio lacks, follow [extend-creative-studio](../extend-creative-studio/SKILL.md) without waiting for a separate request.
+
 How to paint 2D pictures for Creative Studio. Every picture is a set of scripts: no image model, no hand-made assets. The user looks at the picture and says what is wrong, you change the layer, and the viewer paints it again.
 
 **Make also a small or simple picture this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.

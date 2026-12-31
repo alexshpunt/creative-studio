@@ -4,6 +4,7 @@ Animations, 3D models, pictures and sounds that agents make as scripts. An agent
 
 | Engine | Works | Skill for the agent |
 | --- | --- | --- |
+| `motion` | 2D Animation: SVG paths and keyframes | [animate-2d](skills/animate-2d/SKILL.md) |
 | `anim` | Animations of a character, with physics, cameras, video and FBX | [animate-character](skills/animate-character/SKILL.md) |
 | `3d` | 3D models and scenes | [model-3d](skills/model-3d/SKILL.md) |
 | `2d` | Pictures | [paint-2d](skills/paint-2d/SKILL.md) |
@@ -13,7 +14,7 @@ Animations, 3D models, pictures and sounds that agents make as scripts. An agent
 
 It needs Node.js 22.15 or newer.
 
-- **Pi**: `pi install git:github.com/alexshpunt/creative-studio`. Pi then offers the four skills in each folder.
+- **Pi**: `pi install git:github.com/alexshpunt/creative-studio`. Pi then offers the skills in each folder.
 - **Another agent**: clone this repository, run `npm install --omit=dev` in it, and tell the agent the path of the skill.
 - **Without npm**: the [archive of a release](https://github.com/alexshpunt/creative-studio/releases) has all libraries. Unpack it.
 
@@ -29,7 +30,7 @@ The works are in a project: a folder with works of one kind. Its `package.json` 
 { "private": true, "type": "module", "creativeStudio": { "kind": "3d", "files": "scenes" } }
 ```
 
-`files` is `animations` for `anim`, `scenes` for `3d` and `2d`, and `sounds` for `sound`. The project needs no install: a work imports the engine by its name.
+`files` is `animations` for `anim` and `motion`, `scenes` for `3d` and `2d`, and `sounds` for `sound`. The project needs no install: a work imports the engine by its name.
 
 ## Look at the works
 
@@ -49,9 +50,12 @@ An app can start the viewer and show its page in a frame, with its own look and 
 
 ## Work on the studio
 
+When a work needs a missing capability, follow [extend-creative-studio](skills/extend-creative-studio/SKILL.md). Add the operation once for all projects and deliver it with the work.
+
 - `viewers/` has the engines. Each one has the library that the works import (`core`, `kit`), the page that shows them (`src`) and the tools of the agent (`tools`).
 - `npm test` runs the unit tests. They need the Python packages above.
 - `checks/pictures.mjs` runs the tools that make pictures. `CHROME` names the browser.
+- `CHROME=<browser> node checks/motion.mjs` checks the [paper plane](viewers/motion/tests/project/animations/flight.js), the controls and a live edit.
 - `checks/pages.mjs` opens eight pages of each viewer at the same time, changes the work and starts the server again. It uses `CHROME` too.
 - A tag such as `v1.2.3` makes a release with the archive.
 

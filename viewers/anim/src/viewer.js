@@ -10,7 +10,8 @@ import { drawForces } from '../core/forces.js';
 import { project } from './project.js';
 import { drawTrails } from '../core/trails.js';
 import { LAYERS, World } from '../core/world.js';
-import { listen } from './events.js';
+import { listen } from '/shared/events.js';
+import { player, playIcon, speed, clock, markFrames } from '/shared/player.js';
 
 const FRAME = 1 / 30;
 const $ = (id) => document.getElementById(id);
@@ -194,15 +195,14 @@ const panel = project($('project'), { open: (next) => { setPlaying(true); load(n
 
 // Controls
 
-const ICON = { play: 'M4 2l10 6-10 6z', pause: 'M3 2h4v12H3zM9 2h4v12H9z' };
 function setPlaying(value) {
   playing = value;
   if (playing && clip && !clip.loop && now >= clip.duration) now = 0;
-  $('play').innerHTML = `<svg viewBox="0 0 16 16"><path d="${ICON[playing ? 'pause' : 'play']}"/></svg>`;
+  playIcon(playing);
 }
 function setRate(value) {
   rate = value;
-  for (const b of $('speeds').children) b.setAttribute('aria-pressed', Number(b.dataset.rate) === rate);
+  speed(rate);
 }
 function step(frames) {
   setPlaying(false);
@@ -212,13 +212,7 @@ function step(frames) {
 }
 const still = (time) => !playing && Math.abs(local() - time) < FRAME / 2;
 
-for (const r of [0.1, 0.25, 0.5, 1]) {
-  const b = document.createElement('button');
-  b.textContent = `${r}×`;
-  b.dataset.rate = r;
-  b.onclick = () => setRate(r);
-  $('speeds').append(b);
-}
+player(setRate);
 for (const layer of LAYERS) {
   const b = document.createElement('button');
   b.textContent = layer;
@@ -437,20 +431,7 @@ function jump(side) {
   const next = side < 0 ? moments.findLast((time) => time < local() - FRAME / 2) : moments.find((time) => time > local() + FRAME / 2);
   if (next !== undefined) go(next);
 }
-// The frames with comments on the slider, as on a film in Agent Runner.
-function marked(marks) {
-  const frames = Map.groupBy(marks.filter(({ place }) => place.time <= clip.duration), ({ place }) => place.time);
-  moments = [...frames.keys()].sort((a, b) => a - b);
-  $('marks').replaceChildren(...moments.map((time) => {
-    const b = document.createElement('button'), list = frames.get(time);
-    b.className = list.every(({ sent }) => sent) ? 'sent' : '';
-    b.style.left = `calc(8px + (100% - 16px) * ${time / clip.duration})`;
-    b.title = `${time.toFixed(2)} s: ${list.length} annotation${list.length > 1 ? 's' : ''} ([ and ])`;
-    b.setAttribute('aria-label', b.title);
-    b.onclick = () => go(time);
-    return b;
-  }));
-}
+function marked(marks) { moments = markFrames(marks, clip.duration, go); }
 /** Changes what is on the stage at once. Only an environment that is not built yet takes time. */
 async function goTo(next, time) {
   for (const layer of LAYERS) if (layers[layer] !== next.layers[layer]) setLayer(layer, next.layers[layer]);
@@ -510,9 +491,7 @@ if (!navigator.webdriver || studio || location.hash === '#live') {
         try { show(now + delta * rate); } catch (error) { setPlaying(false); fail(error); }
         if (!clip.loop && now >= clip.duration) setPlaying(false);
       }
-      $('time').value = local() / clip.duration;
-      $('time').style.setProperty('--at', `calc(8px + (100% - 16px) * ${$('time').value})`); // the place of its thumb
-      $('clock').textContent = `${local().toFixed(2)} / ${clip.duration.toFixed(2)} s`;
+      clock(local(), clip.duration);
     }
     if (clip) aim();
     draw(camera, 1536, frame);

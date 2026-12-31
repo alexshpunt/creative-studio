@@ -12,6 +12,7 @@ import { engine, homeOf, project } from './tools/project.mjs';
 const port = Number(process.env.PORT ?? 41790);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const open = {
+  '/shared/': join(engine, '../..'),
   '/core/': engine, '/src/': engine, '/node_modules/three/': homeOf('three'),
   '/animations/': project, '/takes/': project, '/simulations/': project, '/environments/': project, '/videos/': project, '/exports/': project,
 };

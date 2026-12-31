@@ -11,7 +11,7 @@ import {chromium} from 'playwright-core';
 /** A browser opens only six connections to one address at a time. */
 const PAGES = 8,PATIENCE = 60000,PORT = 4790;
 /** The file of a work, and what a page asks for to show it. */
-const WORKS = {anim:['animations/hop.js','/animations/hop.js'],'3d':['scenes/stool.js','/scenes/stool.js'],'2d':['scenes/hut/scene.js','/scenes/hut/scene.js'],sound:['sounds/effects/bell.js','/render/bell']};
+const WORKS = {motion:['animations/flight.js','/animations/flight.js'],anim:['animations/hop.js','/animations/hop.js'],'3d':['scenes/stool.js','/scenes/stool.js'],'2d':['scenes/hut/scene.js','/scenes/hut/scene.js'],sound:['sounds/effects/bell.js','/render/bell']};
 const viewers = join(import.meta.dirname,'../viewers'),home = await mkdtemp(join(tmpdir(),'studio-pages-')),failures = [];
 // Chrome on Linux draws on the processor only with these flags. A viewer draws less for a program than for a person.
 const browser = await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader','--enable-unsafe-webgpu',

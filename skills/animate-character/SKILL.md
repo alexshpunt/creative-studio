@@ -5,6 +5,8 @@ description: Use when you make or change an animation of a character, a scene wi
 
 # Character animation as scripts
 
+If the work needs a capability that the studio lacks, follow [extend-creative-studio](../extend-creative-studio/SKILL.md) without waiting for a separate request.
+
 How to animate a character for Creative Studio. Every animation is a script. The user watches the character and says what is wrong, you edit the script, and the viewer picks up the change.
 
 **Make also a small or simple animation this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.

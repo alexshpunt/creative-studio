@@ -6,7 +6,7 @@
 <title>llm-anim</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/src/viewer.css">
-<script src="/src/look.js"></script>
+<script src="/shared/look.js"></script>
 <script type="importmap">
 { "imports": { "llm-anim": "/core/index.js", "three": "/node_modules/three/build/three.webgpu.js", "three/webgpu": "/node_modules/three/build/three.webgpu.js", "three/tsl": "/node_modules/three/build/three.tsl.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
 </script>
@@ -23,12 +23,7 @@
 </div>
 <div id="layers" class="floating button-plate" role="group" aria-label="Layers"></div>
 <p id="error" class="failure" role="alert" hidden></p>
-<footer class="floating">
-  <div class="button-plate"><button id="play" class="main-cell" title="Play or pause (Space)" aria-label="Play or pause"></button></div>
-  <output id="clock" class="clock"></output>
-  <div id="track" class="film-track"><input id="time" class="slider" type="range" min="0" max="1" step="any" value="0" aria-label="Time" title="Step a frame with ← and →"><div id="marks" class="film-marks"></div></div>
-  <div id="speeds" class="button-plate" role="group" aria-label="Playback speed"></div>
-</footer>
+<footer class="floating"></footer>
 <script type="module" src="/src/viewer.js"></script>
 </body>
 </html>

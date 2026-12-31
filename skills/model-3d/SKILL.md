@@ -5,6 +5,8 @@ description: Use when you make or change a 3D model or a 3D scene.
 
 # 3D models as scripts
 
+If the work needs a capability that the studio lacks, follow [extend-creative-studio](../extend-creative-studio/SKILL.md) without waiting for a separate request.
+
 How to model for Creative Studio. You model by writing scripts, not by clicking tools. The user watches the result and says what to change.
 
 **Make also a small or simple model this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.
