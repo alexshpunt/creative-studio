@@ -15,3 +15,9 @@ A request for the work is enough. Deliver the missing tool with the work. Do not
 6. Release the change. Check the latest tags and package version, set a new version in the package and lockfile before the release commit, then push a matching `vX.Y.Z` tag. Check the Release workflow, the archive contents and the SHA-256 checksum against the published file. A pushed branch alone does not install a tool.
 7. Update each consuming app in scope: pin the release URL and checksum, register any new work kind and point its agent instructions at the skill. Test, commit, push and check the installed version. For a standalone install update it through its package manager. If a permission or a release step blocks delivery, report exactly what remains. Do not claim that a source checkout is an installed update.
 8. Finish the requested work with the installed engine. Verify that a fresh chat in a different project can make another work of this kind without a hint about the skill. Inspect its script and play the result.
+
+## Rule changes
+
+- For a rule that uses existing tools, edit the relevant skill in the Creative Studio checkout. Keep project details in the project.
+- Run `node --test test/skills.test.mjs`, review the diff, commit and push the skill. Use the rule immediately. Skip the tool release and app update.
+- Leave installed packages intact. See [live animation skills](../../README.md#live-animation-skills) for local links.

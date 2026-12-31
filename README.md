@@ -20,6 +20,19 @@ It needs Node.js 22.15 or newer.
 
 Some tools need more. The tools for pictures need a browser: `npx playwright-core install chromium`. The loudness of sounds and the video need `ffmpeg`. The Python tools for pictures and models need `pip install pillow numpy scipy`.
 
+### Live animation skills
+
+To use local rules in Circus, run these commands from a trusted Creative Studio checkout. Keep existing skills unless you intend to replace them.
+
+```sh
+mkdir -p "$HOME/.pi/agent/skills"
+for skill in animate-2d animate-character; do
+  ln -sT "$PWD/skills/$skill" "$HOME/.pi/agent/skills/$skill"
+done
+```
+
+Circus agents read the linked skill before each animation edit. The viewer and tools still come from the installed release. Remove a link to use the packaged skill again. Other installations get the rules with the next release.
+
 ## Make something
 
 Ask the agent, such as "Make a 3D model of a wooden stool". The skill tells it the format of a work, the tools and the rules for a good result.

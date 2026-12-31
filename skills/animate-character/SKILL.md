@@ -11,7 +11,13 @@ How to animate a character for Creative Studio. Every animation is a script. The
 
 **Make also a small or simple animation this way**, and not with a program of your own, such as a Python script. The user can open, comment and change only a work of Creative Studio.
 
-ENGINE in this guide is the folder `../../viewers/anim` from this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/check.mjs NAME`. The project needs no install: a work imports the engine by its name.
+In Circus, use the installed `viewers/anim` as ENGINE. Otherwise use `../../viewers/anim` relative to the real path of this file. Write it as a full path. **Run every command in the folder of the project**, such as `node ENGINE/tools/check.mjs NAME`. The project needs no install: a work imports the engine by its name.
+
+## Animation edits
+
+- Before each edit, reread this skill. Apply each change to animation or scene organization rules to the source skill immediately. Follow [rule changes](../extend-creative-studio/SKILL.md#rule-changes).
+- Give each agent in the scene its own actor layer. Nest related props in named groups. For example, put each lamp in a separate prop layer under Lights.
+- After the edit, open Layers. Hide each group and each child separately. Check that the other branches stay visible. Restore visibility.
 
 ## The project
 

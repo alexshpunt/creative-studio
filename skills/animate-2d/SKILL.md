@@ -7,7 +7,13 @@ description: Use to make or change a 2D animation, such as an SVG object on a cu
 
 Build a scene with named layers, not a single flattened drawing. Use the shared player even for a short clip. Do not write a player in the work. For a missing capability, follow [extend-creative-studio](../extend-creative-studio/SKILL.md) without waiting for a separate request.
 
-ENGINE is `../../viewers/motion` from this file. Use its absolute path. Read [the paper plane](../../viewers/motion/tests/project/animations/flight.js) for an example.
+In Circus, use the installed `viewers/motion` as ENGINE. Otherwise use `../../viewers/motion` relative to the real path of this file. Use its absolute path. Read [the paper plane](../../viewers/motion/tests/project/animations/flight.js) for an example.
+
+## Animation edits
+
+- Before each edit, reread this skill. Apply each change to animation or scene organization rules to the source skill immediately. Follow [rule changes](../extend-creative-studio/SKILL.md#rule-changes).
+- Give each agent in the scene its own named SVG group. Nest related parts in named groups. For example, put all lamps in a Lights group with a separate layer for each lamp.
+- After the edit, open Layers. Hide each group and each child separately. Check that the other branches stay visible. Restore visibility.
 
 ## Rules of motion
 
